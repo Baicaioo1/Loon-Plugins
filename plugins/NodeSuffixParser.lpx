@@ -1,0 +1,14 @@
+#!name=节点后缀解析器
+#!desc=为 Loon 远端订阅节点统一添加机场短名后缀，过滤信息横幅，不改动任何协议字段
+#!author=Baicaioo1
+#!homepage=https://github.com/Baicaioo1/Loon-Plugins
+#!icon=https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png
+#!type=parser
+
+[Argument]
+suffix = input,"",tag=强制后缀,desc=留空则按下方「机场域名映射」自动匹配；填写则强制所有机场使用该后缀
+domainMap = input,"",tag=机场域名映射,desc=格式：关键词1|关键词2::后缀，多机场用分号 ; 分隔（如 example.com|demo::「示例」）
+filterBanner = switch,true,tag=过滤信息横幅,desc=跳过流量/到期/官网/倍率说明等非可用节点
+
+[Script]
+generic script-path=https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/scripts/NodeSuffixParser.js, tag=NodeSuffixParser, timeout=30, argument=[{suffix},{domainMap},{filterBanner}]
