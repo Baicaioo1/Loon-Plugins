@@ -1,25 +1,146 @@
-# Loon-Plugins
+<div align="center">
 
-自用 Loon（iOS 3.5+）插件与资源解析器集合。
+<img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="84" height="84" alt="Loon Plugins Icon" />
 
-## 节点后缀解析器（`NodeSuffixParser.lpx`）
+# Loon Plugins
 
-- **安装链接（Raw）**：`https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/NodeSuffixParser.lpx`
-- **作用**：为远端节点订阅统一追加机场短名后缀、过滤流量/到期/官网等非节点横幅，**不改动任何协议参数字段**。
-- **支持格式**：Loon 完整配置（`[General]` + `[Proxy]`）、Loon 平面节点表、Base64 / 明文 URI（含 `vmess://` JSON 与 `STATUS=`）、Clash YAML（inline / block）。
-- **安全回退**：空后缀、非节点订阅、解析异常或过滤后节点数为 0 时自动返回原始内容，避免刷新丢失节点。
+**轻量、无侵入、开箱即用的 Loon 3.5+ 实用插件与资源解析器集合**
 
-### 参数说明
+<p>
+  <img src="https://img.shields.io/badge/Loon-3.5%2B-38BDF8?style=flat-square&labelColor=0F172A" alt="Loon 3.5+" />
+  <img src="https://img.shields.io/badge/Type-Parser-6366F1?style=flat-square&labelColor=0F172A" alt="Type: Parser" />
+  <img src="https://img.shields.io/badge/Protocol-Zero--Loss-10B981?style=flat-square&labelColor=0F172A" alt="Zero-Loss" />
+  <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square&labelColor=0F172A" alt="MIT License" />
+  <img src="https://img.shields.io/github/last-commit/Baicaioo1/Loon-Plugins?style=flat-square&labelColor=0F172A&color=A78BFA&label=Updated" alt="Last Commit" />
+</p>
 
-| 参数 | 说明 |
-| :--- | :--- |
-| `suffix`（强制后缀） | 留空时按下方 `domainMap` 或订阅 URL 尾部 `#suffix=` 自动识别；填写则强制所有使用该解析器的机场统一加上该后缀。 |
-| `domainMap`（机场域名映射） | 格式：`关键词1\|关键词2::后缀`，多机场用 `;` 分隔，例如 `example.com\|demo::「示例」;foo.net::「测试」`（不区分大小写，子串匹配订阅 URL）。公开仓库不含任何个人机场信息。 |
-| `filterBanner`（过滤信息横幅） | 默认开启；跳过流量、到期、重置、官网、倍率格式说明等横幅条目。 |
+<p>
+  <a href="https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx">
+    <img src="https://img.shields.io/badge/%E4%B8%80%E9%94%AE%E5%AF%BC%E5%85%A5%20Loon-%E8%8A%82%E7%82%B9%E5%90%8E%E7%BC%80%E8%A7%A3%E6%9E%90%E5%99%A8-38BDF8?style=for-the-badge&logo=apple&logoColor=white&labelColor=0F172A" alt="一键导入 Loon" />
+  </a>
+</p>
 
-### 后缀优先级
+<p>
+  <a href="#插件目录">插件目录</a> ·
+  <a href="#效果预览">效果预览</a> ·
+  <a href="#快速上手">快速上手</a> ·
+  <a href="#参数说明">参数说明</a> ·
+  <a href="#常见问题">常见问题</a>
+</p>
 
-1. 插件参数 `suffix`
-2. 订阅链接尾部 `#suffix=...`
-3. 插件参数 `domainMap` 自动匹配
-4. 均未命中则原样透传（不改名）
+</div>
+
+---
+
+## 插件目录
+
+| 图标 | 插件名称 | 类型 | 简介 | 安装 | 源码 |
+| :---: | :--- | :---: | :--- | :---: | :---: |
+| <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
+
+> Raw 订阅地址（手动导入用）：
+>
+> ```text
+> https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/NodeSuffixParser.lpx
+> ```
+
+---
+
+## 效果预览
+
+```diff
+# 原始订阅节点（多机场混在一起，难以区分来源）
+- 剩余流量：888.88 GB = AnyTLS, ...
+- 套餐到期：长期有效 = AnyTLS, ...
+- 🇭🇰 香港 01丨1x = AnyTLS, ...
+- 🇯🇵 日本 01 = vless, ..., flow=xtls-rprx-vision, public-key="...", short-id=...
+
+# 经过「节点后缀解析器」处理后（协议字段字节级保持原样）
++ 🇭🇰 香港 01丨1x「示例A」 = AnyTLS, ...
++ 🇯🇵 日本 01「示例A」 = vless, ..., flow=xtls-rprx-vision, public-key="...", short-id=...
+```
+
+---
+
+## 核心特性
+
+- **零协议侵入**：仅重写节点名称与过滤信息横幅，`AnyTLS`、`VLESS-Reality`、`Hysteria2`、`VMess`、`Trojan`、`SS`、`TUIC` 等所有协议参数原样透传。
+- **全格式兼容**：支持 Loon 完整配置（`[General]` + `[Proxy]`）、Loon 平面节点表、Base64 / 明文 URI（含 `vmess://` JSON 与 `STATUS=`）、Clash YAML（inline / block）。
+- **隐私安全**：公开仓库不含任何个人订阅或机场域名，映射规则仅保存在你本机 Loon 插件参数中。
+- **异常自动回退**：空后缀、非节点订阅、解析异常或过滤后节点数为 0 时自动返回原始内容，绝不因刷新失败清空节点。
+- **幂等不重复**：节点末尾已含目标后缀时跳过追加，反复解析结果始终一致。
+
+---
+
+## 快速上手
+
+1. **安装插件**：点击上方「一键导入 Loon」按钮，或在 Loon 插件页粘贴上方 Raw 地址添加并启用「**节点后缀解析器**」。
+2. **配置映射**：进入插件设置 → **`机场域名映射（domainMap）`**，按 `关键词1|关键词2::后缀` 填入你的机场规则，多机场用 `;` 分隔：
+   ```text
+   alpha.example|alp::「示例A」;beta.test::「示例B」;/path-c::「示例C」
+   ```
+3. **绑定订阅**：在 Loon **配置 → 所有节点 → 点进对应订阅 → 选择解析器 →「节点后缀解析器」**，手动更新一次即可生效。
+   - 后续即使更换该订阅的临时 URL，解析器绑定和映射规则都会**自动保留**。
+
+---
+
+## 参数说明
+
+| 参数键 | 界面名称 | 默认值 | 说明 |
+| :--- | :--- | :---: | :--- |
+| `suffix` | 强制后缀 | `""` | 留空时按 `domainMap` 或订阅 URL 尾部 `#suffix=` 自动匹配；填写则强制所有绑定该解析器的机场统一追加此后缀。 |
+| `domainMap` | 机场域名映射 | `""` | 格式：`关键词1\|关键词2::后缀`，多组用 `;` 或换行分隔（不区分大小写，子串匹配订阅 URL）。 |
+| `filterBanner` | 过滤信息横幅 | `true` | 自动跳过流量、到期、重置、官网、倍率格式说明等非可用节点条目。 |
+
+**后缀解析优先级**
+
+```text
+1. 插件参数 suffix  →  2. 订阅链接尾部 #suffix=...  →  3. 域名映射 domainMap  →  4. 原样透传（不改名）
+```
+
+---
+
+## 进阶说明
+
+<details>
+<summary><strong>支持格式与横幅过滤关键词</strong></summary>
+
+- **支持格式**
+  - Loon 完整配置（仅处理 `[Proxy]` 段，`[General]` / `[Proxy Group]` 原样保留）
+  - Loon 平面节点表（`名称 = 协议, ...`）
+  - Base64 或明文分享链接列表（保留 `STATUS=` / `REMARKS=` 行，支持 `vmess://` JSON `ps` 字段）
+  - Clash YAML（仅改写 `proxies:` 段内 `name` 字段，保持 `proxy-groups:` 不动）
+- **默认过滤关键词**（仅作用于节点名，不影响 `2.8×`、`1x`、`家宽` 等正常节点）：
+  `剩余流量`、`套餐到期`、`流量`、`到期`、`过期`、`重置`、`获取`、`官网`、`网址`、`倍率格式`、`平谷`、`高峰`、`群组`、`频道`、`通知`、`公告`、`客服`、`订阅`、`导航`、`Traffic`、`Expire`、`Reset`、`Remaining`、`Quota`
+
+</details>
+
+<details id="常见问题">
+<summary><strong>常见问题（FAQ）</strong></summary>
+
+- **能不能由插件默认自动给所有机场开启解析器？**
+  不能。Loon 的安全隔离禁止插件自动修改主配置 `[Remote Proxy]` 中的订阅开关，且 `[General]` 的全局 `resource-parser` 仍需各订阅行开启 `parser-enabled=true` 才会触发。每个机场手动绑定一次后，后续刷新或替换临时链接会自动沿用。
+- **能不能不重新拉取链接，直接给已缓存的节点改名？**
+  远程订阅的已缓存节点不支持离线改名。`#!type=parser` 仅在拉取/刷新远端订阅时执行；若某家机场的临时链接已过期，建议先保留旧缓存并提前挂好解析器，等下次换新链接刷新时会自动生效。
+- **机场更换了新域名怎么办？**
+  直接在手机插件参数的 `domainMap` 里追加新关键词（用 `|` 并列），例如 `old.example|new.example::「示例A」`，无需改仓库代码。
+- **如何确认插件是否正常执行？**
+  在 Loon 日志中搜索 `[NodeSuffixParser]`，会输出类似 `suffix=「示例A」 count=42 mode=base64-lines` 的单行摘要。
+
+</details>
+
+<details>
+<summary><strong>更新日志（Changelog）</strong></summary>
+
+- **v1.0.0**（2026-12-25）
+  - 首发 `NodeSuffixParser.lpx`：支持多机场 `domainMap` 自动识别、4 类订阅格式兼容、横幅过滤、幂等与零丢失回退。
+
+</details>
+
+---
+
+<div align="center">
+
+<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Icon from <a href="https://github.com/Koolson/Qure">Koolson/Qure</a></sub>
+
+</div>
