@@ -38,12 +38,14 @@
 | :---: | :--- | :---: | :--- | :---: | :---: |
 | <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | 适配车来了 7.6.7+ 去广告（开屏、横幅、运营位、详情页信息流），0 脚本、保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
+| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Soul.png" width="24" height="24" alt="Soul" /> | **Soul全能净化** | `adblock` | 去广告、私聊/广场/派对/我的页面净化、私聊免礼、阅后即焚预览、隐藏访客与入口/分类独立开关（7 MITM） | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSoul_AllInOne.lpx) | [`Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) |
 
 > Raw 订阅地址（手动导入用）：
 >
 > ```text
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/NodeSuffixParser.lpx
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/CheLaiLe_Remove_Ads.lpx
+> https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/Soul_AllInOne.lpx
 > ```
 
 ---
@@ -134,6 +136,8 @@
 <details>
 <summary><strong>更新日志（Changelog）</strong></summary>
 
+- **v1.2.0**（2026-12-25）
+  - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合基础去广告、私聊/广场/派对/我的页面净化、私聊免礼、阅后即焚通知预览、隐藏主页访客提示，以及星球入口与派对分类共 26 项独立开关（7 个精简 MITM 域名）。
 - **v1.1.0**（2026-12-25）
   - 新增 `CheLaiLe_Remove_Ads.lpx`：基于 [CaoXiaoMann/XiaoMan](https://github.com/CaoXiaoMann/XiaoMan) 适配为原生 Loon 插件（车来了 7.6.7+ 去广告，0 脚本、8 MITM 域名，补充公交详情页信息流拦截）。
 - **v1.0.0**（2026-12-25）
@@ -145,6 +149,6 @@
 
 <div align="center">
 
-<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Credits: <a href="https://github.com/Koolson/Qure">Koolson/Qure</a>, <a href="https://github.com/CaoXiaoMann/XiaoMan">CaoXiaoMann/XiaoMan</a>, <a href="https://github.com/sooyaaabo/IconLibrary">sooyaaabo/IconLibrary</a></sub>
+<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Credits: <a href="https://github.com/Koolson/Qure">Koolson/Qure</a>, <a href="https://github.com/CaoXiaoMann/XiaoMan">CaoXiaoMann/XiaoMan</a>, <a href="https://github.com/sooyaaabo/IconLibrary">sooyaaabo/IconLibrary</a>, ZenmoFeiShi, ishowshu, RuCu6, iKeLee</sub>
 
 </div>
