@@ -8,7 +8,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Loon-3.5%2B-38BDF8?style=flat-square&labelColor=0F172A" alt="Loon 3.5+" />
-  <img src="https://img.shields.io/badge/Type-Parser-6366F1?style=flat-square&labelColor=0F172A" alt="Type: Parser" />
+  <img src="https://img.shields.io/badge/Plugins-Parser%20%26%20AdBlock-6366F1?style=flat-square&labelColor=0F172A" alt="Plugins: Parser & AdBlock" />
   <img src="https://img.shields.io/badge/Protocol-Zero--Loss-10B981?style=flat-square&labelColor=0F172A" alt="Zero-Loss" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square&labelColor=0F172A" alt="MIT License" />
   <img src="https://img.shields.io/github/last-commit/Baicaioo1/Loon-Plugins?style=flat-square&labelColor=0F172A&color=A78BFA&label=Updated" alt="Last Commit" />
@@ -37,11 +37,13 @@
 | 图标 | 插件名称 | 类型 | 简介 | 安装 | 源码 |
 | :---: | :--- | :---: | :--- | :---: | :---: |
 | <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
+| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | 适配车来了 7.6.7+ 去广告（开屏、横幅、运营位、详情页信息流），0 脚本、保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
 
 > Raw 订阅地址（手动导入用）：
 >
 > ```text
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/NodeSuffixParser.lpx
+> https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/CheLaiLe_Remove_Ads.lpx
 > ```
 
 ---
@@ -132,6 +134,8 @@
 <details>
 <summary><strong>更新日志（Changelog）</strong></summary>
 
+- **v1.1.0**（2026-12-25）
+  - 新增 `CheLaiLe_Remove_Ads.lpx`：基于 [CaoXiaoMann/XiaoMan](https://github.com/CaoXiaoMann/XiaoMan) 适配为原生 Loon 插件（车来了 7.6.7+ 去广告，0 脚本、8 MITM 域名，补充公交详情页信息流拦截）。
 - **v1.0.0**（2026-12-25）
   - 首发 `NodeSuffixParser.lpx`：支持多机场 `domainMap` 自动识别、4 类订阅格式兼容、横幅过滤、幂等与零丢失回退。
 
@@ -141,6 +145,6 @@
 
 <div align="center">
 
-<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Icon from <a href="https://github.com/Koolson/Qure">Koolson/Qure</a></sub>
+<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Credits: <a href="https://github.com/Koolson/Qure">Koolson/Qure</a>, <a href="https://github.com/CaoXiaoMann/XiaoMan">CaoXiaoMann/XiaoMan</a>, <a href="https://github.com/sooyaaabo/IconLibrary">sooyaaabo/IconLibrary</a></sub>
 
 </div>
