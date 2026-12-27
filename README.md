@@ -50,6 +50,20 @@
 
 ---
 
+## 分流规则
+
+| 规则集 | 条数 | 建议策略 | 简介 | 源码 |
+| :--- | :---: | :---: | :--- | :---: |
+| **Ultra Mobile** | `17` | `家宽` | Ultra Mobile 业务/支付风控/客服与 T-Mobile Wi-Fi Calling（ePDG）分流规则 | [`UltraMobile.list`](rules/UltraMobile.list) |
+
+> Raw 规则订阅地址：
+>
+> ```text
+> https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/rules/UltraMobile.list
+> ```
+
+---
+
 ## 效果预览
 
 ```diff
@@ -136,6 +150,8 @@
 <details>
 <summary><strong>更新日志（Changelog）</strong></summary>
 
+- **v1.3.0**（2026-12-28）
+  - 新增 `rules/UltraMobile.list`：收录 17 条 Ultra Mobile 业务/支付风控/客服及 T-Mobile Wi-Fi Calling（ePDG）分流规则（无策略后缀，适配 Loon / Surge 远程订阅）。
 - **v1.2.0**（2026-12-25）
   - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合基础去广告、私聊/广场/派对/我的页面净化、私聊免礼、阅后即焚通知预览、隐藏主页访客提示，以及星球入口与派对分类共 26 项独立开关（7 个精简 MITM 域名）。
 - **v1.1.0**（2026-12-25）
