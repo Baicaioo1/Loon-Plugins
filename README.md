@@ -1,31 +1,26 @@
 <div align="center">
 
-<img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="84" height="84" alt="Loon Plugins Icon" />
+<img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Loon.png" width="84" height="84" alt="Loon Plugins Icon" />
 
 # Loon Plugins
 
-**轻量、无侵入、开箱即用的 Loon 3.5+ 实用插件与资源解析器集合**
+**轻量、透明、可按需开关的 Loon 3.5+ 插件、脚本与分流规则仓库**
 
 <p>
   <img src="https://img.shields.io/badge/Loon-3.5%2B-38BDF8?style=flat-square&labelColor=0F172A" alt="Loon 3.5+" />
-  <img src="https://img.shields.io/badge/Plugins-Parser%20%26%20AdBlock-6366F1?style=flat-square&labelColor=0F172A" alt="Plugins: Parser & AdBlock" />
-  <img src="https://img.shields.io/badge/Protocol-Zero--Loss-10B981?style=flat-square&labelColor=0F172A" alt="Zero-Loss" />
+  <img src="https://img.shields.io/badge/Plugins-3-6366F1?style=flat-square&labelColor=0F172A" alt="Plugins: 3" />
+  <img src="https://img.shields.io/badge/Rules-1-10B981?style=flat-square&labelColor=0F172A" alt="Rules: 1" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square&labelColor=0F172A" alt="MIT License" />
   <img src="https://img.shields.io/github/last-commit/Baicaioo1/Loon-Plugins?style=flat-square&labelColor=0F172A&color=A78BFA&label=Updated" alt="Last Commit" />
 </p>
 
 <p>
-  <a href="https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx">
-    <img src="https://img.shields.io/badge/%E4%B8%80%E9%94%AE%E5%AF%BC%E5%85%A5%20Loon-%E8%8A%82%E7%82%B9%E5%90%8E%E7%BC%80%E8%A7%A3%E6%9E%90%E5%99%A8-38BDF8?style=for-the-badge&logo=apple&logoColor=white&labelColor=0F172A" alt="一键导入 Loon" />
-  </a>
-</p>
-
-<p>
   <a href="#插件目录">插件目录</a> ·
-  <a href="#效果预览">效果预览</a> ·
-  <a href="#快速上手">快速上手</a> ·
-  <a href="#参数说明">参数说明</a> ·
-  <a href="#常见问题">常见问题</a>
+  <a href="#分流规则">分流规则</a> ·
+  <a href="#使用指南">使用指南</a> ·
+  <a href="#目录结构">目录结构</a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="#更新日志">更新日志</a>
 </p>
 
 </div>
@@ -34,11 +29,11 @@
 
 ## 插件目录
 
-| 图标 | 插件名称 | 类型 | 简介 | 安装 | 源码 |
-| :---: | :--- | :---: | :--- | :---: | :---: |
-| <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
-| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | 适配车来了 7.6.7+ 去广告（开屏、横幅、运营位、详情页信息流），0 脚本、保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
-| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Soul.png" width="24" height="24" alt="Soul" /> | **Soul全能净化** | `adblock` | 去广告、私聊/广场/派对/我的页面净化、私聊免礼、阅后即焚预览、隐藏访客与入口/分类独立开关（7 MITM） | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSoul_AllInOne.lpx) | [`Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) |
+| 图标 | 插件名称 | 类型 | 资源开销 | 简介 | 安装 | 源码 |
+| :---: | :--- | :---: | :---: | :--- | :---: | :---: |
+| <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | `1 脚本 / 0 MITM` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
+| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | `0 脚本 / 8 MITM` | 适配车来了 7.6.7+（开屏、横幅、运营位、详情页信息流），保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
+| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Soul.png" width="24" height="24" alt="Soul" /> | **Soul全能净化** | `adblock` | `5 脚本 / 7 MITM` | 去广告、界面净化、私聊免礼、阅后即焚预览、隐藏访客与 26 项独立开关 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSoul_AllInOne.lpx) | [`Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) |
 
 > Raw 订阅地址（手动导入用）：
 >
@@ -56,7 +51,7 @@
 | :--- | :---: | :---: | :--- | :---: |
 | **Ultra Mobile** | `17` | `家宽` | Ultra Mobile 业务/支付风控/客服与 T-Mobile Wi-Fi Calling（ePDG）分流规则 | [`UltraMobile.list`](rules/UltraMobile.list) |
 
-> Raw 规则订阅地址：
+> Raw 规则订阅地址（无策略后缀，适配 Loon / Surge）：
 >
 > ```text
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/rules/UltraMobile.list
@@ -64,7 +59,15 @@
 
 ---
 
-## 效果预览
+## 使用指南
+
+### 1. 节点后缀解析器
+
+[`plugins/NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) · [`scripts/NodeSuffixParser.js`](scripts/NodeSuffixParser.js)
+
+- **零协议侵入**：仅重写节点名称与过滤信息横幅，`AnyTLS`、`VLESS-Reality`、`Hysteria2`、`VMess`、`Trojan`、`SS`、`TUIC` 等协议参数原样透传。
+- **隐私安全**：公开仓库不含任何个人订阅或机场域名，映射规则仅保存在本机 Loon 插件参数中。
+- **幂等与自动回退**：末尾已含目标后缀时跳过追加；空后缀、非节点订阅、解析异常或过滤后节点为 0 时自动返回原始内容，绝不清空节点。
 
 ```diff
 # 原始订阅节点（多机场混在一起，难以区分来源）
@@ -78,50 +81,29 @@
 + 🇯🇵 日本 01「示例A」 = vless, ..., flow=xtls-rprx-vision, public-key="...", short-id=...
 ```
 
----
+**快速上手**
 
-## 核心特性
-
-- **零协议侵入**：仅重写节点名称与过滤信息横幅，`AnyTLS`、`VLESS-Reality`、`Hysteria2`、`VMess`、`Trojan`、`SS`、`TUIC` 等所有协议参数原样透传。
-- **全格式兼容**：支持 Loon 完整配置（`[General]` + `[Proxy]`）、Loon 平面节点表、Base64 / 明文 URI（含 `vmess://` JSON 与 `STATUS=`）、Clash YAML（inline / block）。
-- **隐私安全**：公开仓库不含任何个人订阅或机场域名，映射规则仅保存在你本机 Loon 插件参数中。
-- **异常自动回退**：空后缀、非节点订阅、解析异常或过滤后节点数为 0 时自动返回原始内容，绝不因刷新失败清空节点。
-- **幂等不重复**：节点末尾已含目标后缀时跳过追加，反复解析结果始终一致。
-
----
-
-## 快速上手
-
-1. **安装插件**：点击上方「一键导入 Loon」按钮，或在 Loon 插件页粘贴上方 Raw 地址添加并启用「**节点后缀解析器**」。
-2. **配置映射**：进入插件设置 → **`机场域名映射（domainMap）`**，按 `关键词1|关键词2::后缀` 填入你的机场规则，多机场用 `;` 分隔：
+1. 安装并启用「**节点后缀解析器**」。
+2. 进入插件详情 → **`机场域名映射（domainMap）`**，按 `关键词1|关键词2::后缀` 填写，多机场用 `;` 分隔：
    ```text
    alpha.example|alp::「示例A」;beta.test::「示例B」;/path-c::「示例C」
    ```
-3. **绑定订阅**：在 Loon **配置 → 所有节点 → 点进对应订阅 → 选择解析器 →「节点后缀解析器」**，手动更新一次即可生效。
-   - 后续即使更换该订阅的临时 URL，解析器绑定和映射规则都会**自动保留**。
+3. 在 Loon **配置 → 所有节点 → 点进对应订阅 → 选择解析器 →「节点后缀解析器」**，手动更新一次即可生效。后续更换临时 URL 会自动保留绑定。
 
----
-
-## 参数说明
+**参数与优先级**
 
 | 参数键 | 界面名称 | 默认值 | 说明 |
 | :--- | :--- | :---: | :--- |
-| `suffix` | 强制后缀 | `""` | 留空时按 `domainMap` 或订阅 URL 尾部 `#suffix=` 自动匹配；填写则强制所有绑定该解析器的机场统一追加此后缀。 |
+| `suffix` | 强制后缀 | `""` | 留空时按 `domainMap` 或订阅 URL 尾部 `#suffix=` 自动匹配；填写则强制统一使用此后缀。 |
 | `domainMap` | 机场域名映射 | `""` | 格式：`关键词1\|关键词2::后缀`，多组用 `;` 或换行分隔（不区分大小写，子串匹配订阅 URL）。 |
-| `filterBanner` | 过滤信息横幅 | `true` | 自动跳过流量、到期、重置、官网、倍率格式说明等非可用节点条目。 |
-
-**后缀解析优先级**
+| `filterBanner` | 过滤信息横幅 | `true` | 自动跳过流量、到期、重置、官网、倍率说明等非可用节点条目。 |
 
 ```text
-1. 插件参数 suffix  →  2. 订阅链接尾部 #suffix=...  →  3. 域名映射 domainMap  →  4. 原样透传（不改名）
+优先级：1. 插件参数 suffix  →  2. 订阅链接尾部 #suffix=...  →  3. 域名映射 domainMap  →  4. 原样透传
 ```
 
----
-
-## 进阶说明
-
 <details>
-<summary><strong>支持格式与横幅过滤关键词</strong></summary>
+<summary><strong>支持格式与默认横幅过滤关键词</strong></summary>
 
 - **支持格式**
   - Loon 完整配置（仅处理 `[Proxy]` 段，`[General]` / `[Proxy Group]` 原样保留）
@@ -133,27 +115,97 @@
 
 </details>
 
-<details id="常见问题">
-<summary><strong>常见问题（FAQ）</strong></summary>
+---
+
+### 2. 车来了去广告
+
+[`plugins/CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx)
+
+- **适配车来了 7.6.7+**：精准拦截 `smartimg.chelaile.net.cn` 横幅素材、首页/我的页面运营位 `flowPos`、`adpub/sdk/adConfig`、活动弹窗 `encourage/activity/control`、公交详情页信息流 `infoflow`、亿广 `yg84.com` 及广点通新增上报子域（`c3/t/v/v3.gdt.qq.com`）。
+- **零脚本轻量实现**：共 `43` 条规则 + `24` 条重写 + `8` 个 MITM 域名 + `0` 脚本；刻意保留百度地图定位、到站推送与公交业务接口，避免误伤。
+- **使用提醒**：
+  - 安装后请**停用其他旧版车来了去广告插件**，确保开启 MITM 与重写，并**彻底划掉车来了 App 重开**（有旧开屏缓存时清一次缓存）。
+  - 规则中的 `jomoxc.com` 为百度广告视频动态回源 CDN 池，如发现误伤其他 App 视频加载，删除该行即可。
+
+---
+
+### 3. Soul全能净化
+
+[`plugins/Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) · [`scripts/Soul_AllInOne.js`](scripts/Soul_AllInOne.js)
+
+- **精简可控**：共 `21` 条规则 + `30` 条重写 + `5` 条本地化响应脚本 + `7` 个 `soulapp.cn` MITM 域名（剔除第三方合集中冗余裸 IP）；官方广告域名置于 `DOMAIN-SUFFIX, soulapp.cn, DIRECT` 之前避免被遮蔽。
+- **使用提醒**：安装后请**停用/删除其他重复的 Soul 去广告插件**，再彻底重启 Soul App；`私聊免礼` 与 `阅后即焚通知预览` 依赖客户端响应改写，如服务端调整校验可单独关闭对应开关。
+
+| 分组 | 开关内容 | 默认状态 | 作用 |
+| :--- | :--- | :---: | :--- |
+| **去广告与界面净化** | `基础去广告`、`私聊与消息页净化`、`广场与派对页净化`、`我的页面精简`、`星球去红点与福袋` | **默认开** | 开屏/悬浮/横幅广告、青少年弹窗、更新提示、礼物榜、聊天推荐、派对横幅、星轨 Tab、红点与福袋 |
+| **功能增强** | `隐藏主页访问数量提示`、`私聊免礼`、`阅后即焚通知预览` | **默认开** | 清零访客提示卡、去除客户端私聊送礼限制提示、阅后即焚图片弹出系统通知预览（不改原响应体） |
+| **星球入口自定义** | `自定义星球页面按钮` + 6 个入口子开关 | **总开关默认关** | 关着仅去红点与福袋；开启后仅显示勾选的入口 |
+| **派对分类自定义** | `自定义派对频道分类` + 10 个分类子开关 | **总开关默认关** | 关着保留全部分类；开启后仅显示勾选的分类 |
+
+---
+
+### 4. Ultra Mobile 分流规则
+
+[`rules/UltraMobile.list`](rules/UltraMobile.list)
+
+- **覆盖范围**：Ultra Mobile 官网/App 登录、支付风控（`request.eprotect.vantivcnp.com`）、在线客服（`livechatinc.com`），以及 T-Mobile Wi-Fi Calling（`ePDG` 信令域名与 `208.54.0.0/16`、`66.94.0.0/19`、`206.29.177.36/32` 核心网段，带 `no-resolve`）。
+- **策略建议**：绑定到**手动美国家宽 / 美国原生纯净节点策略组**（如 `家宽`），不建议走自动切换测速组，避免登录与支付环节频繁换 IP。
+- **iOS 限制说明**：iOS 系统底层的 VoWiFi（IPSec UDP 500/4500）常绕过本机代理 App 的 TUN 网卡；若本地宽带封锁 UDP 500/4500 导致无法注册 `T-Mobile Wi-Fi`，需在路由器/旁路由层做 UDP 转发或分流。
+
+---
+
+## 目录结构
+
+```text
+Loon-Plugins/
+├── plugins/
+│   ├── NodeSuffixParser.lpx       # 节点后缀解析器
+│   ├── CheLaiLe_Remove_Ads.lpx    # 车来了去广告（7.6.7+）
+│   └── Soul_AllInOne.lpx          # Soul 全能净化（26 项开关）
+├── scripts/
+│   ├── NodeSuffixParser.js        # 节点后缀解析脚本
+│   └── Soul_AllInOne.js           # Soul 响应处理脚本
+├── rules/
+│   └── UltraMobile.list           # Ultra Mobile / T-Mobile ePDG 规则集
+├── LICENSE
+└── README.md
+```
+
+---
+
+## 常见问题
+
+<details>
+<summary><strong>点击展开（节点解析器 / iCloud 同步 / 去广告缓存）</strong></summary>
 
 - **能不能由插件默认自动给所有机场开启解析器？**
-  不能。Loon 的安全隔离禁止插件自动修改主配置 `[Remote Proxy]` 中的订阅开关，且 `[General]` 的全局 `resource-parser` 仍需各订阅行开启 `parser-enabled=true` 才会触发。每个机场手动绑定一次后，后续刷新或替换临时链接会自动沿用。
+  不能。Loon 安全隔离禁止插件自动修改主配置 `[Remote Proxy]` 中的订阅开关，每个机场手动绑定一次后，后续刷新或替换临时链接会自动沿用。
 - **能不能不重新拉取链接，直接给已缓存的节点改名？**
-  远程订阅的已缓存节点不支持离线改名。`#!type=parser` 仅在拉取/刷新远端订阅时执行；若某家机场的临时链接已过期，建议先保留旧缓存并提前挂好解析器，等下次换新链接刷新时会自动生效。
+  远程订阅的已缓存节点不支持离线改名。`#!type=parser` 仅在拉取/刷新远端订阅时执行；若临时链接已过期，可先提前挂好解析器，下次换新链接刷新时自动生效。
+- **多设备开启 iCloud 同步后，节点后缀解析器为什么没生效？**
+  Loon 不会把插件 `[Argument]` 参数（如 `domainMap`）写入 `.lcf` 同步文件，参数仅保存在单台设备本地。在第二台设备重新填入一次 `domainMap` 即可。
 - **机场更换了新域名怎么办？**
-  直接在手机插件参数的 `domainMap` 里追加新关键词（用 `|` 并列），例如 `old.example|new.example::「示例A」`，无需改仓库代码。
-- **如何确认插件是否正常执行？**
-  在 Loon 日志中搜索 `[NodeSuffixParser]`，会输出类似 `suffix=「示例A」 count=42 mode=base64-lines` 的单行摘要。
+  直接在手机插件参数的 `domainMap` 中用 `|` 并列追加新关键词，例如 `old.example|new.example::「示例A」`，无需改动仓库代码。
+- **如何确认节点后缀解析器是否正常执行？**
+  在 Loon 日志中搜索 `[NodeSuffixParser]`，会输出类似 `suffix=「示例A」 count=42 mode=base64-lines` 的摘要。
+- **装完去广告插件还是弹出旧开屏广告怎么办？**
+  先停用同类重复插件并确认 MITM + 重写已开启，再彻底划掉对应 App 进程重新打开（仍有旧图缓存时清除 App 缓存或重装一次）。
 
 </details>
 
+---
+
+## 更新日志
+
 <details>
-<summary><strong>更新日志（Changelog）</strong></summary>
+<summary><strong>点击展开版本记录</strong></summary>
 
 - **v1.3.0**（2026-12-28）
-  - 新增 `rules/UltraMobile.list`：收录 17 条 Ultra Mobile 业务/支付风控/客服及 T-Mobile Wi-Fi Calling（ePDG）分流规则（无策略后缀，适配 Loon / Surge 远程订阅）。
+  - 新增 `rules/UltraMobile.list`：收录 17 条 Ultra Mobile 业务/支付风控/客服及 T-Mobile Wi-Fi Calling（ePDG）分流规则。
+  - 重排 `README.md`，统一展示全部插件、分流规则、使用指南与目录结构。
 - **v1.2.0**（2026-12-25）
-  - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合基础去广告、私聊/广场/派对/我的页面净化、私聊免礼、阅后即焚通知预览、隐藏主页访客提示，以及星球入口与派对分类共 26 项独立开关（7 个精简 MITM 域名）。
+  - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合去广告、界面净化、私聊免礼、阅后即焚通知预览、隐藏访客提示及 26 项独立开关（7 个精简 MITM 域名）。
 - **v1.1.0**（2026-12-25）
   - 新增 `CheLaiLe_Remove_Ads.lpx`：基于 [CaoXiaoMann/XiaoMan](https://github.com/CaoXiaoMann/XiaoMan) 适配为原生 Loon 插件（车来了 7.6.7+ 去广告，0 脚本、8 MITM 域名，补充公交详情页信息流拦截）。
 - **v1.0.0**（2026-12-25）
@@ -165,6 +217,6 @@
 
 <div align="center">
 
-<sub>MIT License · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Credits: <a href="https://github.com/Koolson/Qure">Koolson/Qure</a>, <a href="https://github.com/CaoXiaoMann/XiaoMan">CaoXiaoMann/XiaoMan</a>, <a href="https://github.com/sooyaaabo/IconLibrary">sooyaaabo/IconLibrary</a>, ZenmoFeiShi, ishowshu, RuCu6, iKeLee</sub>
+<sub><a href="LICENSE">MIT License</a> · Maintained by <a href="https://github.com/Baicaioo1">Baicaioo1</a> · Credits: <a href="https://github.com/Koolson/Qure">Koolson/Qure</a>, <a href="https://github.com/sooyaaabo/IconLibrary">sooyaaabo/IconLibrary</a>, <a href="https://github.com/CaoXiaoMann/XiaoMan">CaoXiaoMann/XiaoMan</a>, ZenmoFeiShi, ishowshu, RuCu6, iKeLee</sub>
 
 </div>
