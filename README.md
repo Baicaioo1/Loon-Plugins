@@ -34,7 +34,7 @@
 | <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Airport.png" width="24" height="24" alt="Airport" /> | **节点后缀解析器** | `parser` | `1 脚本 / 0 MITM` | 自动识别机场域名并统一追加短名后缀，过滤信息横幅，零协议参数改动 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FNodeSuffixParser.lpx) | [`NodeSuffixParser.lpx`](plugins/NodeSuffixParser.lpx) |
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | `0 脚本 / 8 MITM` | 适配车来了 7.6.7+（开屏、横幅、运营位、详情页信息流），保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Soul.png" width="24" height="24" alt="Soul" /> | **Soul全能净化** | `adblock` | `5 脚本 / 7 MITM` | 去广告、界面净化、私聊免礼、阅后即焚预览、隐藏访客与 26 项独立开关 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSoul_AllInOne.lpx) | [`Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) |
-| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Spotify.png" width="24" height="24" alt="Spotify" /> | **Spotify 双语歌词** | `enhance` | `1 脚本 / 2 MITM` | 零依赖无损 JSON/Protobuf 解析，多翻译端点自动切换避开 429，支持免点按钮双行显示 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSpotify_Bilingual_Lyrics.lpx) | [`Spotify_Bilingual_Lyrics.lpx`](plugins/Spotify_Bilingual_Lyrics.lpx) |
+| <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Spotify.png" width="24" height="24" alt="Spotify" /> | **Spotify 双语歌词** | `enhance` | `1 脚本 / 4 MITM` | 官方歌词翻译 + 网易云人工双语 / LRCLIB 第三方歌词补全，多端点避开 429，免点按钮显示 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSpotify_Bilingual_Lyrics.lpx) | [`Spotify_Bilingual_Lyrics.lpx`](plugins/Spotify_Bilingual_Lyrics.lpx) |
 
 > Raw 订阅地址（手动导入用）：
 >
@@ -151,14 +151,20 @@
 
 [`plugins/Spotify_Bilingual_Lyrics.lpx`](plugins/Spotify_Bilingual_Lyrics.lpx) · [`scripts/Spotify_Bilingual_Lyrics.js`](scripts/Spotify_Bilingual_Lyrics.js)
 
-- **零依赖原生实现**：不依赖 BoxJs、PreferencePanes 或 `DualSubs: Universal`；兼容 `spclient.wg.spotify.com` 与全部 `*-spclient.spotify.com`（如 `gae2-spclient.spotify.com`），无损支持 JSON 与 Protobuf 歌词响应。
-- **避开 HTTP 429**：按顺序自动切换 `clients5.google.com` → `translate.google.com (client=it)` → `translate.googleapis.com (client=gtx)`，请求阶段自动移除 `If-None-Match` / `If-Modified-Since` 避免 `304` 缓存跳过翻译。
+- **官方翻译 + 第三方歌词补全（对标 DualSubs）**：
+  - 内置 **网易云音乐**（`cloudsearch/pc` + `/api/song/lyric`，优先采用高质量人工中文 `tlyric`）与 **LRCLIB**（`syncedLyrics`）双重第三方曲库，配合 `/v1/tracks?` 被动曲目缓存、`api.spotify.com` 按需查询与 `oEmbed` 兜底。
+  - 翻译层按顺序自动切换 `clients5.google.com` → `translate.google.com (client=it)` → `translate.googleapis.com (client=gtx)` 避开 `HTTP 429`，请求阶段剥离 `If-None-Match` / `If-Modified-Since` 避免 `304` 跳过。
+- **零依赖原生 Loon 3.5+ 实现**：无需 BoxJs、PreferencePanes 或 `DualSubs: Universal`；覆盖 `api.spotify.com`、`spclient.wg.spotify.com`、`spclient.spotify.com`、`*-spclient.spotify.com`，无损支持 JSON 与 Protobuf（`ColorData` 10 字节有符号 varint 完整编码）。
 - **参数说明**：
-  - `displayMode`：默认 `inline`（直接插入双行，免点右上角翻译按钮，兼容所有版本）；可选 `native`（写入 `alternatives`，需点击右上角翻译图标）。
+  - `externalLyrics`：默认 `fallback`（Spotify `404` / 空歌词时自动用网易云/LRCLIB 补全）；可选 `prefer`（优先使用网易云人工双语歌词）、`off`（仅翻译官方歌词）。
+  - `displayMode`：默认 `inline`（同句 `\n` 换行直接双语显示，保持 1:1 `startTimeMs` 防吞行、免点按钮）；可选 `native`（写入 `alternatives` `"zh"`，需点击右上角翻译图标）。
   - `order`：`origin_first`（原文在上）/ `trans_first`（译文在上）/ `trans_only`（仅译文），仅对 `inline` 生效。
-  - `targetLang`：`zh-CN` / `zh-TW` / `en` / `ja` / `ko`；与歌曲源语言相同时自动跳过不浪费请求。
-  - `debugLog`：排查不生效时打开，在 Loon 脚本日志搜索 `[SpotifyLyrics]`。
-- **使用提醒**：安装前请**停用** `DualSubs: Spotify` 与其他 Spotify 歌词插件避免冲突，确认 MITM 已开启且 `Spotify` 与 Google 翻译接口可正常走代理，然后彻底划掉 Spotify 重开。
+  - `targetLang`：`zh-CN` / `zh-TW` / `en` / `ja` / `ko`；与源语言相同时自动跳过。
+  - `debugLog`：默认关闭时仍会输出 1 行 `[SpotifyLyrics]` 命中摘要，开启后输出完整排障信息。
+- **排障提醒**：
+  1. 先**停用** `DualSubs: Spotify` 与其他旧版 Spotify 歌词插件避免冲突。
+  2. 在 Loon **MITM 设置中开启「MITM over HTTP/2」和「QUIC 回退」**（Spotify 走 HTTP/2，未开启将无法捕获歌词请求），并确保 `Spotify` 策略组正常走代理。
+  3. **彻底划掉 Spotify 重开**并切一首新歌（避开本地歌词缓存）；仍未显示时到 Loon 脚本日志搜索 **`[SpotifyLyrics]`** 查看命中状态。
 
 ---
 
@@ -220,6 +226,9 @@ Loon-Plugins/
 <details>
 <summary><strong>点击展开版本记录</strong></summary>
 
+- **v1.4.1**（2026-12-28）
+  - 升级 `Spotify_Bilingual_Lyrics` v2：参考 `DualSubs: Spotify` 新增网易云音乐（含人工 `tlyric`）与 LRCLIB 第三方歌词补全（支持 `fallback` / `prefer` / `off`）、`/v1/tracks?` 曲目缓存与按需查询 + `oEmbed` 兜底。
+  - 修复 Loon 3.5+ V2 `[Script]` 语法兼容性（移除 `enable=` / `timeout=` 混用）、改为同句 `\n` 换行保持 1:1 `startTimeMs` 防 iOS 吞行、修正 `native` 语言码为 `zh`，并补全 10 字节有符号 `int32` varint 与常驻 1 行 `[SpotifyLyrics]` 命中日志。
 - **v1.4.0**（2026-12-28）
   - 新增 `Spotify_Bilingual_Lyrics.lpx` + `scripts/Spotify_Bilingual_Lyrics.js`：原生 Loon 3.5+ 零依赖 Spotify 双语歌词插件（支持 `*-spclient.spotify.com`、JSON/Protobuf 无损解析、3 端点自动故障切换避开 Google 429、`inline` 免点击双行 / `native` 原生按钮双模式）。
 - **v1.3.0**（2026-12-28）

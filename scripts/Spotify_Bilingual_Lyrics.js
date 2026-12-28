@@ -1,7 +1,12 @@
-// Spotify Bilingual Lyrics for Loon 3.5+
-// Supports JSON & lossless Protobuf (ColorLyricsResponse), multi-endpoint failover against Google 429.
+// Spotify Bilingual & External Lyrics for Loon 3.5+ (v2)
+// - Lossless JSON & Protobuf (ColorLyricsResponse) codec
+// - Multi-endpoint Google Translate failover (avoids HTTP 429)
+// - External synced lyrics fallback/prefer: NeteaseMusic (with human tlyric) -> LRCLIB
+// - Zero external dependencies (no BoxJs / DualSubs Universal)
 
 const MAX_CHUNK_CHARS = 1600;
+const TRACK_CACHE_KEY = "SpotifyLyrics.TrackCache.v1";
+const TRACK_CACHE_LIMIT = 100;
 const CHROME_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
 const GTRANS_UA = "GoogleTranslate/6.29.59279 (iPhone; iOS 15.4; en; iPhone14,2)";
@@ -35,14 +40,14 @@ function parseArgs(raw) {
       s.split("&").forEach((pair) => {
         const idx = pair.indexOf("=");
         if (idx > 0) {
-          const k = decodeURIComponent(pair.slice(0, idx).trim());
-          const val = decodeURIComponent(pair.slice(idx + 1).trim());
-          obj[k] = val;
+          obj[decodeURIComponent(pair.slice(0, idx).trim())] = decodeURIComponent(pair.slice(idx + 1).trim());
         }
       });
     }
   }
   return {
+    enable: toBool(obj.enable, true),
+    externalLyrics: unquote(obj.externalLyrics, "fallback"),
     targetLang: unquote(obj.targetLang, "zh-CN"),
     displayMode: unquote(obj.displayMode, "inline"),
     order: unquote(obj.order, "origin_first"),
@@ -58,6 +63,12 @@ function normalizeLang(lang) {
   return s;
 }
 
+function spotifyAltLangCode(targetLang) {
+  const n = normalizeLang(targetLang);
+  if (n.startsWith("zh")) return "zh";
+  return n.split("-")[0] || "zh";
+}
+
 function isSameLang(src, target) {
   const a = normalizeLang(src);
   const b = normalizeLang(target);
@@ -70,11 +81,10 @@ function isSameLang(src, target) {
 function isTranslatable(line) {
   const s = String(line || "").trim();
   if (!s) return false;
-  // Skip pure musical symbols / punctuation / zero-width chars
   return /[\p{L}\p{N}]/u.test(s);
 }
 
-// ---------- Pure-JS UTF-8 codec (safe across JSC & Node) ----------
+// ---------- Pure-JS UTF-8 codec ----------
 function utf8Encode(str) {
   const out = [];
   for (let i = 0; i < str.length; i++) {
@@ -128,7 +138,7 @@ function toBytes(body) {
   return new Uint8Array(0);
 }
 
-// ---------- Minimal lossless Protobuf wire codec ----------
+// ---------- Lossless Protobuf wire codec ----------
 function concatBytes(chunks) {
   let total = 0;
   for (let i = 0; i < chunks.length; i++) total += chunks[i].length;
@@ -143,12 +153,28 @@ function concatBytes(chunks) {
 
 function encodeVarint(num) {
   const out = [];
-  let n = num >>> 0;
+  let n = Math.max(0, Math.floor(Number(num) || 0));
   while (n > 0x7f) {
     out.push((n & 0x7f) | 0x80);
-    n >>>= 7;
+    n = Math.floor(n / 128);
   }
-  out.push(n);
+  out.push(n & 0x7f);
+  return new Uint8Array(out);
+}
+
+// Protobuf int32 negative values use 10-byte 64-bit two's-complement varint
+function encodeInt32Varint(num) {
+  const n = num | 0;
+  if (n >= 0) return encodeVarint(n);
+  let lo = n >>> 0;
+  let hi = 0xffffffff;
+  const out = [];
+  for (let i = 0; i < 9; i++) {
+    out.push((lo & 0x7f) | 0x80);
+    lo = ((lo >>> 7) | ((hi & 0x7f) << 25)) >>> 0;
+    hi = hi >>> 7;
+  }
+  out.push(lo & 0x01);
   return new Uint8Array(out);
 }
 
@@ -161,12 +187,12 @@ function readVarintEnd(buf, pos) {
 
 function readVarintValue(buf, pos) {
   let val = 0;
-  let shift = 0;
+  let mult = 1;
   while (pos < buf.length) {
     const b = buf[pos++];
-    val |= (b & 0x7f) << shift;
-    if ((b & 0x80) === 0) return { val: val >>> 0, pos };
-    shift += 7;
+    val += (b & 0x7f) * mult;
+    if ((b & 0x80) === 0) return { val, pos };
+    mult *= 128;
   }
   throw new Error("Truncated varint");
 }
@@ -177,9 +203,9 @@ function parseFields(buf) {
   while (pos < buf.length) {
     const tag = readVarintValue(buf, pos);
     pos = tag.pos;
-    const fieldNo = tag.val >>> 3;
+    const fieldNo = Math.floor(tag.val / 8);
     const wireType = tag.val & 0x07;
-    if (fieldNo === 0) throw new Error("Invalid field number 0");
+    if (fieldNo <= 0) throw new Error("Invalid field number");
     if (wireType === 0) {
       const end = readVarintEnd(buf, pos);
       fields.push({ fieldNo, wireType, raw: buf.subarray(pos, end) });
@@ -209,20 +235,52 @@ function encodeFields(fields) {
   const chunks = [];
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i];
-    chunks.push(encodeVarint((f.fieldNo << 3) | f.wireType));
+    chunks.push(encodeVarint(f.fieldNo * 8 + f.wireType));
     if (f.wireType === 2) chunks.push(encodeVarint(f.raw.length));
     chunks.push(f.raw);
   }
   return concatBytes(chunks);
 }
 
-// ---------- Translation with automatic endpoint failover ----------
-function httpGet(url, headers, timeoutMs) {
+// ---------- Persistent track metadata cache ----------
+function loadTrackCache() {
+  if (typeof $persistentStore === "undefined" || !$persistentStore.read) return {};
+  try {
+    const raw = $persistentStore.read(TRACK_CACHE_KEY);
+    const obj = raw ? JSON.parse(raw) : {};
+    return obj && typeof obj === "object" ? obj : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveTrackCache(cache) {
+  if (typeof $persistentStore === "undefined" || !$persistentStore.write) return;
+  try {
+    const keys = Object.keys(cache);
+    if (keys.length > TRACK_CACHE_LIMIT) {
+      const trimmed = {};
+      keys.slice(-TRACK_CACHE_LIMIT).forEach((k) => (trimmed[k] = cache[k]));
+      cache = trimmed;
+    }
+    $persistentStore.write(JSON.stringify(cache), TRACK_CACHE_KEY);
+  } catch (_) {}
+}
+
+function cacheTrackEntry(id, info) {
+  if (!id || !info || !info.track) return;
+  const cache = loadTrackCache();
+  cache[id] = { track: info.track, artist: info.artist || "", album: info.album || "" };
+  saveTrackCache(cache);
+}
+
+// ---------- HTTP helper ----------
+function httpGet(url, headers, timeoutSec) {
   return new Promise((resolve, reject) => {
     if (typeof $httpClient === "undefined" || !$httpClient.get) {
       return reject(new Error("$httpClient unavailable"));
     }
-    $httpClient.get({ url, headers, timeout: timeoutMs / 1000 }, (err, resp, data) => {
+    $httpClient.get({ url, headers, timeout: timeoutSec || 5 }, (err, resp, data) => {
       if (err) return reject(err);
       const status = resp?.status ?? resp?.statusCode ?? 0;
       if (status < 200 || status >= 300) return reject(new Error(`HTTP ${status}`));
@@ -231,6 +289,7 @@ function httpGet(url, headers, timeoutMs) {
   });
 }
 
+// ---------- Translation with 3-endpoint failover ----------
 function parseGooglePayload(kind, bodyText) {
   const data = JSON.parse(bodyText);
   if (kind === "clients5") {
@@ -254,46 +313,46 @@ function buildEndpoints(targetLang, query) {
   return [
     {
       name: "clients5",
+      kind: "clients5",
       url: `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=${tl}&q=${q}`,
       headers: { Accept: "*/*", "User-Agent": CHROME_UA },
     },
     {
       name: "google-it",
+      kind: "dj1",
       url: `https://translate.google.com/translate_a/single?client=it&dt=t&otf=2&dj=1&sl=auto&tl=${tl}&q=${q}`,
       headers: { Accept: "*/*", "User-Agent": GTRANS_UA },
     },
     {
       name: "google-gtx",
+      kind: "gtx",
       url: `https://translate.googleapis.com/translate_a/single?client=gtx&dt=t&sl=auto&tl=${tl}&q=${q}`,
       headers: { Accept: "*/*", "User-Agent": CHROME_UA, Referer: "https://translate.google.com/" },
     },
   ];
 }
 
-async function translateChunk(lines, targetLang, log) {
-  const query = lines.join("\n");
-  const endpoints = buildEndpoints(targetLang, query);
+async function translateChunk(lines, targetLang, debug) {
+  const endpoints = buildEndpoints(targetLang, lines.join("\n"));
   let lastErr = null;
   let fallbackResult = null;
-
   for (let i = 0; i < endpoints.length; i++) {
     const ep = endpoints[i];
     try {
-      const bodyText = await httpGet(ep.url, ep.headers, 5000);
-      const kind = ep.name === "clients5" ? "clients5" : ep.name === "google-it" ? "dj1" : "gtx";
-      const parsed = parseGooglePayload(kind, bodyText);
+      const bodyText = await httpGet(ep.url, ep.headers, 4);
+      const parsed = parseGooglePayload(ep.kind, bodyText);
       const out = parsed.text.replace(/\r\n?/g, "\n").split("\n");
       if (out.length === lines.length) {
-        log(`translated ${lines.length} lines via ${ep.name} (src=${parsed.lang || "?"})`);
+        debug(`translated ${lines.length} lines via ${ep.name} (src=${parsed.lang || "?"})`);
         return { lines: out.map((s) => s.trim()), detectedLang: parsed.lang };
       }
-      log(`line count mismatch from ${ep.name}: got ${out.length}, expected ${lines.length}`);
+      debug(`line mismatch from ${ep.name}: got ${out.length}, expected ${lines.length}`);
       if (!fallbackResult && out.length > 0) {
         fallbackResult = { lines: out.map((s) => s.trim()), detectedLang: parsed.lang };
       }
     } catch (e) {
       lastErr = e;
-      log(`endpoint ${ep.name} failed: ${e?.message || e}`);
+      debug(`endpoint ${ep.name} failed: ${e?.message || e}`);
     }
   }
   if (fallbackResult) return fallbackResult;
@@ -306,20 +365,19 @@ function splitIntoChunks(texts) {
   let curLen = 0;
   for (let i = 0; i < texts.length; i++) {
     const t = texts[i];
-    const addLen = t.length + 1;
-    if (cur.length > 0 && curLen + addLen > MAX_CHUNK_CHARS) {
+    if (cur.length > 0 && curLen + t.length + 1 > MAX_CHUNK_CHARS) {
       chunks.push(cur);
       cur = [];
       curLen = 0;
     }
     cur.push(t);
-    curLen += addLen;
+    curLen += t.length + 1;
   }
   if (cur.length > 0) chunks.push(cur);
   return chunks;
 }
 
-async function translateLyricsLines(origWords, targetLang, log) {
+async function translateLyricsLines(origWords, targetLang, debug) {
   const indices = [];
   const texts = [];
   for (let i = 0; i < origWords.length; i++) {
@@ -333,32 +391,354 @@ async function translateLyricsLines(origWords, targetLang, log) {
   const chunks = splitIntoChunks(texts);
   const flatTranslated = [];
   let detectedLang = "";
-
   for (let i = 0; i < chunks.length; i++) {
-    const res = await translateChunk(chunks[i], targetLang, log);
+    const res = await translateChunk(chunks[i], targetLang, debug);
     if (!detectedLang && res.detectedLang) detectedLang = res.detectedLang;
-    for (let j = 0; j < chunks[i].length; j++) {
-      flatTranslated.push(res.lines[j] ?? chunks[i][j]);
-    }
+    for (let j = 0; j < chunks[i].length; j++) flatTranslated.push(res.lines[j] ?? chunks[i][j]);
   }
 
   const full = origWords.slice();
-  for (let i = 0; i < indices.length; i++) {
-    full[indices[i]] = flatTranslated[i];
-  }
+  for (let i = 0; i < indices.length; i++) full[indices[i]] = flatTranslated[i];
   return { translated: full, detectedLang };
 }
 
-function buildInlinePairs(orig, trans, order) {
-  const o = String(orig ?? "");
-  const t = String(trans ?? "");
-  const same = !isTranslatable(o) || !t.trim() || t.trim().toLowerCase() === o.trim().toLowerCase();
-  if (order === "trans_only") return [same ? o : t];
-  if (same) return [o];
-  return order === "trans_first" ? [t, o] : [o, t];
+// Single-line combined display preserves exact 1:1 startTimeMs timeline on iOS Spotify
+function formatInlineWord(orig, trans, order) {
+  const o = String(orig ?? "").trim();
+  const t = String(trans ?? "").trim();
+  const same = !isTranslatable(o) || !t || t.toLowerCase() === o.toLowerCase();
+  if (order === "trans_only") return same ? o : t;
+  if (same) return o;
+  return order === "trans_first" ? `${t}\n${o}` : `${o}\n${t}`;
 }
 
-// ---------- Header & Format helpers ----------
+// ---------- LRC Parser & Bilingual Merger (Netease / LRCLIB) ----------
+function parseLrc(lrcText) {
+  if (!lrcText || typeof lrcText !== "string") return [];
+  const entries = [];
+  const rawLines = lrcText.replace(/\r\n?/g, "\n").split("\n");
+  const tsRe = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+  for (let i = 0; i < rawLines.length; i++) {
+    const line = rawLines[i].trim();
+    if (!line) continue;
+    if (line.startsWith("{") && line.endsWith("}")) {
+      try {
+        const j = JSON.parse(line);
+        if (typeof j.t === "number" && Array.isArray(j.c)) {
+          const text = j.c.map((x) => x?.tx || "").join("").trim();
+          if (text) entries.push({ startTimeMs: Math.max(0, Math.round(j.t)), words: text });
+        }
+      } catch (_) {}
+      continue;
+    }
+    tsRe.lastIndex = 0;
+    const times = [];
+    let m;
+    let lastEnd = 0;
+    while ((m = tsRe.exec(line)) !== null) {
+      const min = parseInt(m[1], 10);
+      const sec = parseInt(m[2], 10);
+      const fracStr = m[3] || "0";
+      const ms = fracStr.length === 3 ? parseInt(fracStr, 10) : fracStr.length === 2 ? parseInt(fracStr, 10) * 10 : parseInt(fracStr, 10) * 100;
+      times.push(min * 60000 + sec * 1000 + ms);
+      lastEnd = tsRe.lastIndex;
+    }
+    if (times.length === 0) continue;
+    const words = line.slice(lastEnd).trim();
+    for (let k = 0; k < times.length; k++) {
+      entries.push({ startTimeMs: times[k], words });
+    }
+  }
+  entries.sort((a, b) => a.startTimeMs - b.startTimeMs);
+  return entries;
+}
+
+function mergeBilingualLrc(origEntries, transEntries, toleranceMs) {
+  const tol = toleranceMs || 800;
+  const out = new Array(origEntries.length).fill("");
+  if (!transEntries || transEntries.length === 0) return out;
+  let j = 0;
+  for (let i = 0; i < origEntries.length; i++) {
+    const t = origEntries[i].startTimeMs;
+    while (j + 1 < transEntries.length && transEntries[j + 1].startTimeMs <= t + tol && Math.abs(transEntries[j + 1].startTimeMs - t) <= Math.abs(transEntries[j].startTimeMs - t)) {
+      j++;
+    }
+    if (j < transEntries.length && Math.abs(transEntries[j].startTimeMs - t) <= tol) {
+      out[i] = transEntries[j].words || "";
+    }
+  }
+  return out;
+}
+
+function cleanTrackTitle(s) {
+  return String(s || "")
+    .replace(/\s*[\(\[（【](?:feat\.?|ft\.?|remaster|live|version|radio edit|acoustic|ver\.?)[^\)\]）】]*[\)\]）】]/gi, "")
+    .replace(/\s*-\s*(?:remaster|live|single|radio|acoustic|deluxe).*$/i, "")
+    .trim();
+}
+
+function scoreSongCandidate(candName, candArtist, targetTrack, targetArtist) {
+  const cn = cleanTrackTitle(candName).toLowerCase();
+  const ca = String(candArtist || "").toLowerCase();
+  const tn = cleanTrackTitle(targetTrack).toLowerCase();
+  const ta = String(targetArtist || "").toLowerCase();
+  let score = 0;
+  if (cn === tn) score += 10;
+  else if (cn.includes(tn) || tn.includes(cn)) score += 5;
+  if (ta && (ca === ta || ca.includes(ta) || ta.includes(ca))) score += 8;
+  if (/cover|翻唱|伴奏|纯音乐|instrumental|remix|dj版/i.test(candName) && !/cover|remix|live|instrumental/i.test(targetTrack)) score -= 6;
+  return score;
+}
+
+// ---------- Track Info Lookup ----------
+function extractTrackId(url) {
+  const m = String(url || "").match(/\/color-lyrics\/v2\/track\/([A-Za-z0-9]+)/i);
+  return m ? m[1] : "";
+}
+
+async function resolveTrackInfo(trackId, reqHeaders, debug) {
+  const cached = loadTrackCache()[trackId];
+  if (cached && cached.track) {
+    debug(`track cache hit: ${cached.track} - ${cached.artist}`);
+    return cached;
+  }
+
+  // Primary: Spotify Web API using the same Authorization Bearer already present on color-lyrics request
+  const auth = getHeader(reqHeaders, "Authorization");
+  if (auth) {
+    try {
+      const apiHeaders = {
+        Authorization: auth,
+        Accept: "application/json",
+        "User-Agent": getHeader(reqHeaders, "User-Agent") || CHROME_UA,
+      };
+      const clientToken = getHeader(reqHeaders, "client-token");
+      if (clientToken) apiHeaders["client-token"] = clientToken;
+      const body = await httpGet(`https://api.spotify.com/v1/tracks?ids=${trackId}`, apiHeaders, 4);
+      const t = JSON.parse(body)?.tracks?.[0];
+      if (t && t.name) {
+        const info = {
+          track: t.name,
+          artist: (t.artists || []).map((a) => a?.name).filter(Boolean).join(" "),
+          album: t.album?.name || "",
+        };
+        cacheTrackEntry(trackId, info);
+        debug(`track api hit: ${info.track} - ${info.artist}`);
+        return info;
+      }
+    } catch (e) {
+      debug(`spotify tracks api failed: ${e?.message || e}`);
+    }
+  }
+
+  // Fallback: public oEmbed (title only, zero auth)
+  try {
+    const body = await httpGet(`https://open.spotify.com/oembed?url=https://open.spotify.com/track/${trackId}`, { "User-Agent": CHROME_UA }, 4);
+    const title = JSON.parse(body)?.title;
+    if (title) {
+      const info = { track: title, artist: "", album: "" };
+      cacheTrackEntry(trackId, info);
+      debug(`oembed hit: ${title}`);
+      return info;
+    }
+  } catch (e) {
+    debug(`oembed failed: ${e?.message || e}`);
+  }
+  return null;
+}
+
+// ---------- External Lyrics Providers ----------
+async function fetchNeteaseLyrics(info, debug) {
+  const q = `${cleanTrackTitle(info.track)} ${info.artist || ""}`.trim();
+  const hdrs = {
+    Referer: "https://music.163.com",
+    Cookie: "os=ios; __remember_me=true; NMTID=xxx",
+    "User-Agent": CHROME_UA,
+  };
+  let songs = [];
+  for (const searchUrl of [
+    `https://music.163.com/api/cloudsearch/pc?s=${encodeURIComponent(q)}&type=1&limit=5&offset=0`,
+    `https://music.163.com/api/search/get/web?s=${encodeURIComponent(q)}&type=1&limit=5&offset=0`,
+  ]) {
+    try {
+      const data = JSON.parse(await httpGet(searchUrl, hdrs, 4));
+      songs = data?.result?.songs || [];
+      if (songs.length > 0) break;
+    } catch (e) {
+      debug(`netease search failed: ${e?.message || e}`);
+    }
+  }
+  if (songs.length === 0) return null;
+
+  songs.sort((a, b) => {
+    const aArt = (a.ar || a.artists || []).map((x) => x.name).join(" ");
+    const bArt = (b.ar || b.artists || []).map((x) => x.name).join(" ");
+    return scoreSongCandidate(b.name, bArt, info.track, info.artist) - scoreSongCandidate(a.name, aArt, info.track, info.artist);
+  });
+
+  const best = songs[0];
+  const lyrData = JSON.parse(await httpGet(`https://music.163.com/api/song/lyric?id=${best.id}&lv=1&tv=1&rv=1`, hdrs, 4));
+  const origEntries = parseLrc(lyrData?.lrc?.lyric || "");
+  if (origEntries.length === 0) return null;
+
+  const transEntries = parseLrc(lyrData?.tlyric?.lyric || "");
+  const mergedTrans = transEntries.length > 0 ? mergeBilingualLrc(origEntries, transEntries, 800) : null;
+  const hasHumanZh = mergedTrans && mergedTrans.some((s) => s && /[\u4e00-\u9fff]/.test(s));
+  debug(`netease hit id=${best.id} "${best.name}" lines=${origEntries.length} tlyric=${Boolean(hasHumanZh)}`);
+
+  return {
+    provider: "NeteaseMusic",
+    providerId: String(best.id),
+    entries: origEntries,
+    humanZhLines: hasHumanZh ? mergedTrans : null,
+  };
+}
+
+async function fetchLrclibLyrics(info, debug) {
+  const params = `track_name=${encodeURIComponent(cleanTrackTitle(info.track))}` + (info.artist ? `&artist_name=${encodeURIComponent(info.artist)}` : "");
+  const data = JSON.parse(await httpGet(`https://lrclib.net/api/search?${params}`, { "User-Agent": "SpotifyBilingualLyrics/2.0" }, 4));
+  if (!Array.isArray(data) || data.length === 0) return null;
+
+  const synced = data.filter((x) => x && x.syncedLyrics && !x.instrumental);
+  if (synced.length === 0) return null;
+  synced.sort((a, b) => scoreSongCandidate(b.trackName, b.artistName, info.track, info.artist) - scoreSongCandidate(a.trackName, a.artistName, info.track, info.artist));
+
+  const best = synced[0];
+  const entries = parseLrc(best.syncedLyrics);
+  if (entries.length === 0) return null;
+  debug(`lrclib hit id=${best.id} "${best.trackName}" lines=${entries.length}`);
+  return { provider: "LRCLIB", providerId: String(best.id), entries, humanZhLines: null };
+}
+
+async function fetchExternalLyrics(trackId, reqHeaders, cfg, debug) {
+  const info = await resolveTrackInfo(trackId, reqHeaders, debug);
+  if (!info) return null;
+
+  let res = null;
+  try {
+    res = await fetchNeteaseLyrics(info, debug);
+  } catch (e) {
+    debug(`netease error: ${e?.message || e}`);
+  }
+  if (!res) {
+    try {
+      res = await fetchLrclibLyrics(info, debug);
+    } catch (e) {
+      debug(`lrclib error: ${e?.message || e}`);
+    }
+  }
+  if (!res) return null;
+
+  const origWords = res.entries.map((e) => e.words);
+  const wantZh = normalizeLang(cfg.targetLang).startsWith("zh");
+  let transLines = null;
+  let sourceTag = res.provider;
+
+  if (wantZh && res.humanZhLines) {
+    transLines = res.humanZhLines;
+    sourceTag = `${res.provider}(tlyric)`;
+  } else {
+    // Check if lyrics already match target language (e.g. Chinese song on Netease)
+    const sampleText = origWords.slice(0, 12).join(" ");
+    const mostlyZh = (sampleText.match(/[\u4e00-\u9fff]/g) || []).length > sampleText.length * 0.25;
+    if (!(wantZh && mostlyZh)) {
+      try {
+        const tr = await translateLyricsLines(origWords, cfg.targetLang, debug);
+        if (tr.translated && !isSameLang(tr.detectedLang, cfg.targetLang)) {
+          transLines = tr.translated;
+          sourceTag = `${res.provider}+google`;
+        }
+      } catch (e) {
+        debug(`external translate failed, using raw external lyrics: ${e?.message || e}`);
+      }
+    }
+  }
+
+  return {
+    provider: res.provider,
+    providerId: res.providerId,
+    sourceTag,
+    trackName: info.track,
+    entries: res.entries,
+    transLines,
+  };
+}
+
+// ---------- Build ColorLyricsResponse (JSON or Protobuf) from external lyrics ----------
+function buildExternalColorLyrics(ext, cfg, isProto) {
+  const altLang = spotifyAltLangCode(cfg.targetLang);
+  const hasTrans = Array.isArray(ext.transLines) && ext.transLines.length === ext.entries.length;
+  const finalLines = ext.entries.map((e, idx) => ({
+    startTimeMs: e.startTimeMs,
+    words: hasTrans && cfg.displayMode === "inline" ? formatInlineWord(e.words, ext.transLines[idx], cfg.order) : e.words,
+  }));
+
+  if (!isProto) {
+    const obj = {
+      lyrics: {
+        syncType: "LINE_SYNCED",
+        lines: finalLines.map((l) => ({
+          startTimeMs: String(l.startTimeMs),
+          words: l.words,
+          syllables: [],
+          endTimeMs: "0",
+        })),
+        provider: ext.provider,
+        providerLyricsId: ext.providerId,
+        providerDisplayName: ext.provider,
+        syncLyricsUri: "",
+        isDenseTypeface: false,
+        alternatives: hasTrans && cfg.displayMode === "native" ? [{ language: altLang, lines: ext.transLines }] : [],
+        language: "und",
+        isRtlLanguage: false,
+        fullscreenAction: "FULLSCREEN_LYRICS",
+      },
+      colors: { background: -12500671, text: -16777216, highlightText: -1 },
+      hasVocalRemoval: false,
+    };
+    return JSON.stringify(obj);
+  }
+
+  // Protobuf ColorLyricsResponse
+  const lyricsFields = [{ fieldNo: 1, wireType: 0, raw: encodeVarint(1) }]; // syncType = LINE_SYNCED (1)
+  for (let i = 0; i < finalLines.length; i++) {
+    lyricsFields.push({
+      fieldNo: 2,
+      wireType: 2,
+      raw: encodeFields([
+        { fieldNo: 1, wireType: 0, raw: encodeVarint(finalLines[i].startTimeMs) },
+        { fieldNo: 2, wireType: 2, raw: utf8Encode(finalLines[i].words) },
+      ]),
+    });
+  }
+  lyricsFields.push({ fieldNo: 3, wireType: 2, raw: utf8Encode(ext.provider) });
+  lyricsFields.push({ fieldNo: 4, wireType: 2, raw: utf8Encode(ext.providerId) });
+  lyricsFields.push({ fieldNo: 5, wireType: 2, raw: utf8Encode(ext.provider) });
+  if (hasTrans && cfg.displayMode === "native") {
+    const altFields = [{ fieldNo: 1, wireType: 2, raw: utf8Encode(altLang) }];
+    for (let i = 0; i < ext.transLines.length; i++) {
+      altFields.push({ fieldNo: 2, wireType: 2, raw: utf8Encode(ext.transLines[i]) });
+    }
+    lyricsFields.push({ fieldNo: 9, wireType: 2, raw: encodeFields(altFields) });
+  }
+  lyricsFields.push({ fieldNo: 10, wireType: 2, raw: utf8Encode("und") });
+  lyricsFields.push({ fieldNo: 12, wireType: 0, raw: encodeVarint(0) }); // fullscreenAction = 0
+
+  const colorsRaw = encodeFields([
+    { fieldNo: 1, wireType: 0, raw: encodeInt32Varint(-12500671) },
+    { fieldNo: 2, wireType: 0, raw: encodeInt32Varint(-16777216) },
+    { fieldNo: 3, wireType: 0, raw: encodeInt32Varint(-1) },
+  ]);
+
+  return encodeFields([
+    { fieldNo: 1, wireType: 2, raw: encodeFields(lyricsFields) },
+    { fieldNo: 2, wireType: 2, raw: colorsRaw },
+    { fieldNo: 3, wireType: 0, raw: encodeVarint(0) },
+  ]);
+}
+
+// ---------- Header helpers ----------
 function getHeader(headers, name) {
   if (!headers) return "";
   const target = name.toLowerCase();
@@ -377,63 +757,44 @@ function deleteHeaders(headers, names) {
   return out;
 }
 
-// ---------- JSON handler ----------
-async function handleJson(bodyText, cfg, log) {
+// ---------- Official JSON / Protobuf Translation Handlers ----------
+async function handleOfficialJson(bodyText, cfg, debug) {
   const obj = JSON.parse(bodyText);
   const lines = obj?.lyrics?.lines;
-  if (!Array.isArray(lines) || lines.length === 0) return null;
+  if (!Array.isArray(lines) || lines.length === 0) return { empty: true, body: null };
 
   const srcLang = obj.lyrics.language || "";
-  if (isSameLang(srcLang, cfg.targetLang)) {
-    log(`skip JSON: source lang (${srcLang}) matches target (${cfg.targetLang})`);
-    return null;
-  }
+  if (isSameLang(srcLang, cfg.targetLang)) return { skipped: `same-lang(${srcLang})`, body: null };
 
   const origWords = lines.map((l) => String(l?.words ?? ""));
-  const { translated, detectedLang } = await translateLyricsLines(origWords, cfg.targetLang, log);
+  const { translated, detectedLang } = await translateLyricsLines(origWords, cfg.targetLang, debug);
   if (!translated || isSameLang(detectedLang, cfg.targetLang)) {
-    log(`skip JSON: detected lang (${detectedLang}) matches target (${cfg.targetLang})`);
-    return null;
+    return { skipped: `same-lang(${detectedLang || "?"})`, body: null };
   }
 
   if (cfg.displayMode === "native") {
     if (!Array.isArray(obj.lyrics.alternatives)) obj.lyrics.alternatives = [];
-    obj.lyrics.alternatives.unshift({
-      language: cfg.targetLang.toLowerCase(),
-      lines: translated,
-    });
+    obj.lyrics.alternatives.unshift({ language: spotifyAltLangCode(cfg.targetLang), lines: translated });
   } else {
-    const nextLines = [];
-    for (let i = 0; i < lines.length; i++) {
-      const l = lines[i];
-      const pair = buildInlinePairs(origWords[i], translated[i], cfg.order);
-      for (let p = 0; p < pair.length; p++) {
-        nextLines.push({
-          startTimeMs: String(l?.startTimeMs ?? "0"),
-          words: pair[p],
-          syllables: p === 0 && pair[p] === origWords[i] && Array.isArray(l?.syllables) ? l.syllables : [],
-          endTimeMs: String(l?.endTimeMs ?? "0"),
-        });
-      }
-    }
-    obj.lyrics.lines = nextLines;
+    obj.lyrics.lines = lines.map((l, i) => ({
+      startTimeMs: String(l?.startTimeMs ?? "0"),
+      words: formatInlineWord(origWords[i], translated[i], cfg.order),
+      syllables: [],
+      endTimeMs: String(l?.endTimeMs ?? "0"),
+    }));
   }
-  return JSON.stringify(obj);
+  return { count: lines.length, body: JSON.stringify(obj) };
 }
 
-// ---------- Lossless Protobuf handler ----------
-async function handleProtobuf(bytes, cfg, log) {
+async function handleOfficialProtobuf(bytes, cfg, debug) {
   const topFields = parseFields(bytes);
   const lyricsFieldIdx = topFields.findIndex((f) => f.fieldNo === 1 && f.wireType === 2);
-  if (lyricsFieldIdx === -1) return null;
+  if (lyricsFieldIdx === -1) return { empty: true, body: null };
 
   const lyricsFields = parseFields(topFields[lyricsFieldIdx].raw);
   const langField = lyricsFields.find((f) => f.fieldNo === 10 && f.wireType === 2);
   const srcLang = langField ? utf8Decode(langField.raw) : "";
-  if (isSameLang(srcLang, cfg.targetLang)) {
-    log(`skip Proto: source lang (${srcLang}) matches target (${cfg.targetLang})`);
-    return null;
-  }
+  if (isSameLang(srcLang, cfg.targetLang)) return { skipped: `same-lang(${srcLang})`, body: null };
 
   const lineMeta = [];
   for (let i = 0; i < lyricsFields.length; i++) {
@@ -443,133 +804,205 @@ async function handleProtobuf(bytes, cfg, log) {
       const startField = sub.find((f) => f.fieldNo === 1 && f.wireType === 0);
       lineMeta.push({
         fieldIdx: i,
-        subFields: sub,
         startRaw: startField ? startField.raw : new Uint8Array([0]),
         words: wordsField ? utf8Decode(wordsField.raw) : "",
       });
     }
   }
-  if (lineMeta.length === 0) return null;
+  if (lineMeta.length === 0) return { empty: true, body: null };
 
   const origWords = lineMeta.map((m) => m.words);
-  const { translated, detectedLang } = await translateLyricsLines(origWords, cfg.targetLang, log);
+  const { translated, detectedLang } = await translateLyricsLines(origWords, cfg.targetLang, debug);
   if (!translated || isSameLang(detectedLang, cfg.targetLang)) {
-    log(`skip Proto: detected lang (${detectedLang}) matches target (${cfg.targetLang})`);
-    return null;
+    return { skipped: `same-lang(${detectedLang || "?"})`, body: null };
   }
 
   let newLyricsFields;
   if (cfg.displayMode === "native") {
-    const altFields = [{ fieldNo: 1, wireType: 2, raw: utf8Encode(cfg.targetLang.toLowerCase()) }];
-    for (let i = 0; i < translated.length; i++) {
-      altFields.push({ fieldNo: 2, wireType: 2, raw: utf8Encode(translated[i]) });
-    }
+    const altFields = [{ fieldNo: 1, wireType: 2, raw: utf8Encode(spotifyAltLangCode(cfg.targetLang)) }];
+    for (let i = 0; i < translated.length; i++) altFields.push({ fieldNo: 2, wireType: 2, raw: utf8Encode(translated[i]) });
     const altMsg = { fieldNo: 9, wireType: 2, raw: encodeFields(altFields) };
     newLyricsFields = lyricsFields.slice();
     const firstAlt = newLyricsFields.findIndex((f) => f.fieldNo === 9);
     if (firstAlt !== -1) newLyricsFields.splice(firstAlt, 0, altMsg);
     else newLyricsFields.push(altMsg);
   } else {
-    const lineIdxSet = new Map();
-    for (let i = 0; i < lineMeta.length; i++) lineIdxSet.set(lineMeta[i].fieldIdx, i);
-    newLyricsFields = [];
-    for (let i = 0; i < lyricsFields.length; i++) {
-      if (!lineIdxSet.has(i)) {
-        newLyricsFields.push(lyricsFields[i]);
-        continue;
-      }
-      const m = lineMeta[lineIdxSet.get(i)];
-      const pair = buildInlinePairs(m.words, translated[lineIdxSet.get(i)], cfg.order);
-      for (let p = 0; p < pair.length; p++) {
-        if (pair[p] === m.words) {
-          newLyricsFields.push(lyricsFields[i]);
-        } else {
-          newLyricsFields.push({
-            fieldNo: 2,
-            wireType: 2,
-            raw: encodeFields([
-              { fieldNo: 1, wireType: 0, raw: m.startRaw },
-              { fieldNo: 2, wireType: 2, raw: utf8Encode(pair[p]) },
-            ]),
-          });
-        }
-      }
-    }
+    const idxMap = new Map();
+    for (let i = 0; i < lineMeta.length; i++) idxMap.set(lineMeta[i].fieldIdx, i);
+    newLyricsFields = lyricsFields.map((f, i) => {
+      if (!idxMap.has(i)) return f;
+      const m = lineMeta[idxMap.get(i)];
+      const combined = formatInlineWord(m.words, translated[idxMap.get(i)], cfg.order);
+      if (combined === m.words) return f;
+      return {
+        fieldNo: 2,
+        wireType: 2,
+        raw: encodeFields([
+          { fieldNo: 1, wireType: 0, raw: m.startRaw },
+          { fieldNo: 2, wireType: 2, raw: utf8Encode(combined) },
+        ]),
+      };
+    });
   }
 
   const nextTop = topFields.slice();
   nextTop[lyricsFieldIdx] = { fieldNo: 1, wireType: 2, raw: encodeFields(newLyricsFields) };
-  return encodeFields(nextTop);
+  return { count: lineMeta.length, body: encodeFields(nextTop) };
 }
 
-// ---------- Entrypoint (exported for unit tests when loaded via Node) ----------
+// ---------- Passive track cache hook (/v1/tracks?) ----------
+function handleTracksMetadataCache(debug) {
+  try {
+    const raw = typeof $response.body === "string" ? $response.body : utf8Decode(toBytes($response.body));
+    const tracks = JSON.parse(raw)?.tracks;
+    if (Array.isArray(tracks) && tracks.length > 0) {
+      const cache = loadTrackCache();
+      let added = 0;
+      for (let i = 0; i < tracks.length; i++) {
+        const t = tracks[i];
+        if (t && t.id && t.name) {
+          cache[t.id] = {
+            track: t.name,
+            artist: (t.artists || []).map((a) => a?.name).filter(Boolean).join(" "),
+            album: t.album?.name || "",
+          };
+          added++;
+        }
+      }
+      if (added > 0) {
+        saveTrackCache(cache);
+        debug(`cached ${added} tracks from /v1/tracks`);
+      }
+    }
+  } catch (e) {
+    debug(`track cache parse error: ${e?.message || e}`);
+  }
+  $done({});
+}
+
+// ---------- Entrypoint ----------
 async function main() {
   const cfg = parseArgs(typeof $argument !== "undefined" ? $argument : undefined);
-  const log = (msg) => {
+  const debug = (msg) => {
     if (cfg.debugLog) console.log(`[SpotifyLyrics] ${msg}`);
   };
+  const info = (msg) => console.log(`[SpotifyLyrics] ${msg}`);
 
+  if (!cfg.enable) {
+    $done({});
+    return;
+  }
+
+  const url = String($request?.url || "");
+
+  // 1. Passive track metadata caching on /v1/tracks?
+  if (typeof $response !== "undefined" && /api\.spotify\.com\/v1\/tracks\?/i.test(url)) {
+    handleTracksMetadataCache(debug);
+    return;
+  }
+
+  // 2. Request phase: strip conditional cache headers so Spotify doesn't reply 304
   if (typeof $response === "undefined") {
-    const headers = deleteHeaders($request.headers, ["If-None-Match", "If-Modified-Since"]);
-    log(`request -> ${$request.url}`);
-    $done({ headers });
+    $request.headers = deleteHeaders($request.headers, ["If-None-Match", "If-Modified-Since"]);
+    debug(`req -> ${url}`);
+    $done($request);
     return;
   }
 
-  const status = $response.status ?? $response.statusCode ?? 0;
-  if (status !== 200 || !$response.body) {
-    log(`pass through status=${status}`);
-    $done({});
-    return;
-  }
-
-  const contentType = getHeader($response.headers, "Content-Type").toLowerCase();
+  // 3. Response phase on /color-lyrics/v2/track/<id>
+  const status = Number($response.status ?? $response.statusCode ?? 0);
+  const trackId = extractTrackId(url);
+  const respCT = getHeader($response.headers, "Content-Type").toLowerCase();
+  const reqAccept = getHeader($request?.headers, "Accept").toLowerCase();
   const isStringBody = typeof $response.body === "string";
-  const bytes = toBytes($response.body);
-  if (bytes.length === 0) {
-    $done({});
-    return;
+  const bytes = $response.body ? toBytes($response.body) : new Uint8Array(0);
+  const isJson = /format=json/i.test(url) || respCT.includes("json") || reqAccept.includes("json") || (bytes.length > 0 && bytes[0] === 0x7b);
+  const isProto = !isJson;
+
+  // 3a. External lyrics FIRST if externalLyrics === "prefer"
+  if (cfg.externalLyrics === "prefer" && trackId) {
+    const ext = await fetchExternalLyrics(trackId, $request?.headers, cfg, debug);
+    if (ext) {
+      const built = buildExternalColorLyrics(ext, cfg, isProto);
+      const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
+      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
+      headers["Content-Type"] = isProto ? "application/protobuf" : "application/json; charset=utf-8";
+      headers["Cache-Control"] = "no-store";
+      info(`OK ${isProto ? "proto" : "json"} ${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
+      $done({ status: 200, headers, body: outBody });
+      return;
+    }
   }
 
-  const looksJson = contentType.includes("json") || bytes[0] === 0x7b;
-  let nextBody = null;
-  if (looksJson) {
-    log(`handling JSON (${bytes.length}B), mode=${cfg.displayMode}, order=${cfg.order}, target=${cfg.targetLang}`);
-    const outStr = await handleJson(isStringBody ? $response.body : utf8Decode(bytes), cfg, log);
-    if (outStr !== null) nextBody = isStringBody ? outStr : utf8Encode(outStr);
+  // 3b. Official Spotify lyrics (HTTP 200)
+  let needFallback = status !== 200 || bytes.length === 0;
+  if (!needFallback) {
+    const res = isProto
+      ? await handleOfficialProtobuf(bytes, cfg, debug)
+      : await handleOfficialJson(isStringBody ? $response.body : utf8Decode(bytes), cfg, debug);
+    if (res.empty) {
+      needFallback = true;
+    } else if (res.skipped) {
+      info(`SKIP ${isProto ? "proto" : "json"} ${res.skipped} track=${trackId}`);
+      $done({});
+      return;
+    } else if (res.body !== null) {
+      const outBody = isProto ? res.body : isStringBody ? res.body : utf8Encode(res.body);
+      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
+      headers["Cache-Control"] = "no-store";
+      info(`OK ${isProto ? "proto" : "json"} official+google lines=${res.count} mode=${cfg.displayMode}`);
+      $done({ status: 200, headers, body: outBody });
+      return;
+    }
+  }
+
+  // 3c. External lyrics FALLBACK when Spotify returned 404 or empty lyrics
+  if (needFallback && cfg.externalLyrics !== "off" && trackId) {
+    const ext = await fetchExternalLyrics(trackId, $request?.headers, cfg, debug);
+    if (ext) {
+      const built = buildExternalColorLyrics(ext, cfg, isProto);
+      const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
+      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
+      headers["Content-Type"] = isProto ? "application/protobuf" : "application/json; charset=utf-8";
+      headers["Cache-Control"] = "no-store";
+      info(`OK ${isProto ? "proto" : "json"} fallback:${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
+      $done({ status: 200, headers, body: outBody });
+      return;
+    }
+    info(`MISS status=${status} external=none track=${trackId}`);
   } else {
-    log(`handling Protobuf (${bytes.length}B), mode=${cfg.displayMode}, order=${cfg.order}, target=${cfg.targetLang}`);
-    const outBytes = await handleProtobuf(bytes, cfg, log);
-    if (outBytes !== null) nextBody = outBytes;
+    info(`PASS status=${status} track=${trackId}`);
   }
 
-  if (nextBody === null) {
-    $done({});
-    return;
-  }
-
-  const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
-  headers["Cache-Control"] = "no-store";
-  $done({ headers, body: nextBody });
+  $done({});
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     parseArgs,
+    spotifyAltLangCode,
     isSameLang,
     isTranslatable,
     utf8Encode,
     utf8Decode,
+    encodeVarint,
+    encodeInt32Varint,
     parseFields,
     encodeFields,
-    parseGooglePayload,
-    buildInlinePairs,
-    handleJson,
-    handleProtobuf,
+    parseLrc,
+    mergeBilingualLrc,
+    scoreSongCandidate,
+    formatInlineWord,
+    buildExternalColorLyrics,
+    handleOfficialJson,
+    handleOfficialProtobuf,
+    fetchNeteaseLyrics,
+    fetchLrclibLyrics,
+    fetchExternalLyrics,
   };
 } else {
   main().catch((e) => {
-    console.log(`[SpotifyLyrics] error: ${e?.message || e}`);
+    console.log(`[SpotifyLyrics] ERR: ${e?.message || e}`);
     $done({});
   });
 }
