@@ -8,7 +8,7 @@
 
 <p>
   <img src="https://img.shields.io/badge/Loon-3.5%2B-38BDF8?style=flat-square&labelColor=0F172A" alt="Loon 3.5+" />
-  <img src="https://img.shields.io/badge/Plugins-4-6366F1?style=flat-square&labelColor=0F172A" alt="Plugins: 4" />
+  <img src="https://img.shields.io/badge/Plugins-5-6366F1?style=flat-square&labelColor=0F172A" alt="Plugins: 5" />
   <img src="https://img.shields.io/badge/Rules-1-10B981?style=flat-square&labelColor=0F172A" alt="Rules: 1" />
   <img src="https://img.shields.io/badge/License-MIT-0EA5E9?style=flat-square&labelColor=0F172A" alt="MIT License" />
   <img src="https://img.shields.io/github/last-commit/Baicaioo1/Loon-Plugins?style=flat-square&labelColor=0F172A&color=A78BFA&label=Updated" alt="Last Commit" />
@@ -35,6 +35,7 @@
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/CheLaiLe.png" width="24" height="24" alt="CheLaiLe" /> | **车来了去广告** | `adblock` | `0 脚本 / 8 MITM` | 适配车来了 7.6.7+（开屏、横幅、运营位、详情页信息流），保业务与推送 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FCheLaiLe_Remove_Ads.lpx) | [`CheLaiLe_Remove_Ads.lpx`](plugins/CheLaiLe_Remove_Ads.lpx) |
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Soul.png" width="24" height="24" alt="Soul" /> | **Soul全能净化** | `adblock` | `5 脚本 / 7 MITM` | 去广告、界面净化、私聊免礼、阅后即焚预览、隐藏访客与 26 项独立开关 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSoul_AllInOne.lpx) | [`Soul_AllInOne.lpx`](plugins/Soul_AllInOne.lpx) |
 | <img src="https://raw.githubusercontent.com/sooyaaabo/IconLibrary/main/App/Spotify.png" width="24" height="24" alt="Spotify" /> | **Spotify 双语歌词** | `enhance` | `1 脚本 / 4 MITM` | 官方歌词翻译 + 网易云人工双语 / LRCLIB 第三方歌词补全，多端点避开 429，免点按钮显示 | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FSpotify_Bilingual_Lyrics.lpx) | [`Spotify_Bilingual_Lyrics.lpx`](plugins/Spotify_Bilingual_Lyrics.lpx) |
+| <img src="https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Lock.png" width="24" height="24" alt="Lock" /> | **分享链接防追踪** | `enhance` | `1 脚本 / 30 MITM` | 剥离 Spotify/网易云/抖音/微博/B站/小红书/YouTube/X/知乎/淘京等分享身份 ID 与短链 302 追踪尾巴，保留 `xsec_token` | [一键安装](https://www.nsloon.com/openloon/import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FBaicaioo1%2FLoon-Plugins%2Fmain%2Fplugins%2FShareLink_Privacy_Cleaner.lpx) | [`ShareLink_Privacy_Cleaner.lpx`](plugins/ShareLink_Privacy_Cleaner.lpx) |
 
 > Raw 订阅地址（手动导入用）：
 >
@@ -43,6 +44,7 @@
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/CheLaiLe_Remove_Ads.lpx
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/Soul_AllInOne.lpx
 > https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/Spotify_Bilingual_Lyrics.lpx
+https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/plugins/ShareLink_Privacy_Cleaner.lpx
 > ```
 
 ---
@@ -168,7 +170,21 @@
 
 ---
 
-### 5. Ultra Mobile 分流规则
+### 5. 分享链接防追踪
+
+[`plugins/ShareLink_Privacy_Cleaner.lpx`](plugins/ShareLink_Privacy_Cleaner.lpx) · [`scripts/ShareLink_Privacy_Cleaner.js`](scripts/ShareLink_Privacy_Cleaner.js)
+
+- **两段式零开销脱敏**：
+  - **请求阶段**：仅匹配带 `?` 查询串的 `GET`/`HEAD` 请求（干净链接零脚本触发），浏览器打开网页时自动 `302` 净化地址栏方便直接复制转发，非 HTML 请求则静默重写。
+  - **短链响应阶段**：拦截 `b23.tv`、`v.douyin.com`、`163cn.tv`、`t.cn`、`xhslink.com`、`spotify.link`、`youtu.be`、`m.tb.cn` 的 `30x` `Location` 头（含网易云 `#/song?` 哈希路由），在发出第二跳前脱敏并以小写 `location` / `cache-control: no-store` 去重输出。
+- **覆盖平台与参数边界**：
+  - 覆盖 Spotify（`si`、`context`）、网易云音乐（`userid`、`uct2`、`dlt`）、抖音（`u_code`、`sec_uid`、`iid`、`did`）、微博（`luicode`、`lfid`、`u`、`wm`）、B 站（`vd_source`、`spm_id_from`、`buvid`）、小红书（`app_uid`、`shareRedId`、`xhsshare`，**严格保留 `xsec_token` / `xsec_source`**）、YouTube（`si`、`pp`）、X（`s`、`t`）、知乎（`utm_oi`、`share_code`）、淘宝/天猫/京东（`spm`、`ut_sk`、`gx`、`utm_user`）及通用 `utm_*` / `fbclid` / `gclid` / `igshid`。
+  - **安全白名单**：绝不对 `*.apple.com`、`*.google.com`、`github.com`、AI 服务（OpenAI/Gemini/Grok 等）、Netflix、音视频流及 `oauth`/`login`/`api` 路径开启 MITM 或剥参。
+- **本地剪贴板说明**：若 App 在本地离线生成带身份 ID 的链接写入剪贴板（不发网络请求），代理层无法拦截；发人前在 Chrome/Safari 打开一次会自动 `302` 变干净再复制，或配合 iOS 快捷指令清洗剪贴板。
+
+---
+
+### 6. Ultra Mobile 分流规则
 
 [`rules/UltraMobile.list`](rules/UltraMobile.list)
 
@@ -186,11 +202,13 @@ Loon-Plugins/
 │   ├── NodeSuffixParser.lpx       # 节点后缀解析器
 │   ├── CheLaiLe_Remove_Ads.lpx    # 车来了去广告（7.6.7+）
 │   ├── Soul_AllInOne.lpx          # Soul 全能净化（26 项开关）
-│   └── Spotify_Bilingual_Lyrics.lpx # Spotify 双语歌词（零依赖）
+│   ├── Spotify_Bilingual_Lyrics.lpx # Spotify 双语歌词（零依赖）
+│   └── ShareLink_Privacy_Cleaner.lpx # 分享链接防追踪（30 MITM）
 ├── scripts/
 │   ├── NodeSuffixParser.js        # 节点后缀解析脚本
 │   ├── Soul_AllInOne.js           # Soul 响应处理脚本
-│   └── Spotify_Bilingual_Lyrics.js # Spotify 双语歌词脚本
+│   ├── Spotify_Bilingual_Lyrics.js # Spotify 双语歌词脚本
+│   └── ShareLink_Privacy_Cleaner.js # 分享链接去追踪脚本
 ├── rules/
 │   └── UltraMobile.list           # Ultra Mobile / T-Mobile ePDG 规则集
 ├── LICENSE
@@ -226,6 +244,8 @@ Loon-Plugins/
 <details>
 <summary><strong>点击展开版本记录</strong></summary>
 
+- **v1.5.0**（2026-12-28）
+  - 新增 `ShareLink_Privacy_Cleaner.lpx` + `scripts/ShareLink_Privacy_Cleaner.js`：原生 Loon 3.5+ 零依赖分享链接防追踪插件（30 个精确叶子 MITM 域名，支持浏览器 302 地址栏净化、短链 `Location` 头脱敏、网易云哈希路由清理，保留小红书 `xsec_token`/`xsec_source`，不触碰 Apple/Google/AI/登录接口）。
 - **v1.4.3**（2026-12-28）
   - 修复 HTTP/2 小写响应头 `content-type` / `cache-control` 未去重导致 Loon 发出重复头被 Spotify 9.2.10 拒收重试的问题。
   - 修复 `zh-Hant` / `z1` 等繁体中文歌曲被误翻成简体中文的问题（同属 `zh` 系自动跳过），并在 `prefer` 覆盖官方歌词时原样保留专辑封面配色 `colors` 字段、省略 proto3 默认零值字段 `f3`/`f12`。

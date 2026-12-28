@@ -1,0 +1,22 @@
+#!name=分享链接防追踪
+#!desc=分享链接去追踪与去身份防泄漏：在打开链接或短链 302 跳转时自动剥离 Spotify、网易云音乐、抖音、微博、B站、小红书、YouTube、X、知乎、淘宝、京东等平台的分享者身份 ID 与营销追踪参数（如 si、userid、u_code、sec_uid、vd_source、luicode、utm_*）；浏览器自动 302 净化地址栏，保留小红书必需的 xsec_token，不触碰 Apple/Google/AI/登录接口
+#!author=Baicaioo1
+#!homepage=https://github.com/Baicaioo1/Loon-Plugins
+#!icon=https://fastly.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/Lock.png
+#!tag=功能增强
+#!loon_version=3.5.2(1005)
+#!date=2026-12-28
+
+[Argument]
+enable = switch,true,tag=启用链接防追踪,desc=关闭后所有链接原样透传
+browserRedirect = switch,true,tag=浏览器地址栏 302 净化,desc=在 Chrome/Safari 打开网页时 302 跳转到干净链接，方便直接复制转发；关闭则静默重写请求
+cleanShortLink = switch,true,tag=短链 302 跳转头清洗,desc=拦截 b23.tv、v.douyin.com、163cn.tv、t.cn、xhslink.com、spotify.link 等短链的 Location 响应头，在发出第二跳前脱敏
+cleanUniversal = switch,true,tag=通用营销追踪参数,desc=清理全站常见的 utm_*、fbclid、gclid、igshid、mc_cid、_ga 等营销与跨站追踪参数
+debugLog = switch,false,tag=调试日志,desc=关闭时静默运行，开启后在 Loon 脚本日志输出 [LinkClean] 清理明细
+
+[Script]
+request if ${url} ~= /^https?:\/\/(?:open\.spotify\.com|(?:y\.)?music\.163\.com|www\.(?:ies)?douyin\.com|(?:www\.|m\.)?weibo\.(?:com|cn)|(?:www\.|m\.)?bilibili\.com|www\.xiaohongshu\.com|(?:www\.|m\.)?youtube\.com|youtu\.be|(?:x|twitter)\.com|(?:www|zhuanlan)\.zhihu\.com|item\.taobao\.com|detail\.tmall\.com|item(?:\.m)?\.jd\.com)\/[^#]*\?/i then script("https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/scripts/ShareLink_Privacy_Cleaner.js", {${enable}, ${browserRedirect}, ${cleanShortLink}, ${cleanUniversal}, ${debugLog}}) with tag="[隐私]分享链接去追踪"
+response if ${url} ~= /^https?:\/\/(?:b23\.tv|v\.douyin\.com|163cn\.tv|t\.cn|xhslink\.com|spotify\.link|youtu\.be|m\.tb\.cn)(?:\/|$)/i then script("https://raw.githubusercontent.com/Baicaioo1/Loon-Plugins/main/scripts/ShareLink_Privacy_Cleaner.js", {${enable}, ${browserRedirect}, ${cleanShortLink}, ${cleanUniversal}, ${debugLog}}) with tag="[隐私]短链跳转头脱敏"
+
+[MitM]
+hostname = open.spotify.com, spotify.link, music.163.com, y.music.163.com, 163cn.tv, v.douyin.com, www.iesdouyin.com, www.douyin.com, weibo.com, www.weibo.com, m.weibo.cn, weibo.cn, t.cn, b23.tv, www.bilibili.com, m.bilibili.com, xhslink.com, www.xiaohongshu.com, youtu.be, www.youtube.com, m.youtube.com, x.com, twitter.com, www.zhihu.com, zhuanlan.zhihu.com, m.tb.cn, item.taobao.com, detail.tmall.com, item.jd.com, item.m.jd.com
