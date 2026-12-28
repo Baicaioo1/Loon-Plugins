@@ -1,9 +1,9 @@
-// ShareLink Privacy Cleaner for Loon 3.5+ (v1.0)
+// ShareLink Privacy Cleaner for Loon 3.5+ (v1.1)
 // - Lossless query stripping for share-identity & tracking params (preserves xsec_token/xsec_source)
 // - Request hook: 302 clean redirect for browser HTML navigations, silent rewrite otherwise
 // - Response hook: scrubs short-link 30x Location headers (incl. Netease hash routes) with lowercase H2 dedup
 
-const BYPASS_PATH_RE = /\/(?:oauth2?|authorize|login|signin|sign-?in|sso|auth|callback|passport|pay|checkout|api|graphql|ajax|v[0-9]+)\b/i;
+const BYPASS_PATH_RE = /\/(?:oauth2?|authorize|login|signin|sign-?in|sso|auth|callback|passport|pay|checkout|api|graphql|ajax)\b/i;
 
 const UNIVERSAL_EXACT = new Set([
   "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "yclid", "ttclid", "twclid",
@@ -86,6 +86,92 @@ const HOST_RULES = [
     match: (h) => h === "item.jd.com" || h === "item.m.jd.com",
     exact: new Set([
       "utm_user", "ad_od", "gx", "gxd", "share_source", "share_from", "un_area", "cu", "ptag",
+    ]),
+  },
+  {
+    match: (h) => h === "mp.weixin.qq.com",
+    // Keep __biz, mid, idx, sn, chksm, src, timestamp, ver, signature, pass_ticket, exportkey
+    exact: new Set([
+      "poc_token", "scene", "subscene", "clicktime", "enterid", "ascene", "from",
+      "isappinstalled", "sharer_shareinfo", "sharer_shareinfo_first", "sharer_sharetime",
+      "mpshare", "srcid", "wx_header",
+    ]),
+  },
+  {
+    match: (h) => h === "y.qq.com" || h === "c6.y.qq.com" || h === "i.y.qq.com",
+    exact: new Set([
+      "uin", "share_uid", "adtag", "openinqqmusic", "source", "from", "fromtag", "g_f",
+      "channelid", "shareid",
+    ]),
+  },
+  {
+    match: (h) => h === "mobile.yangkeduo.com" || h === "yangkeduo.com",
+    exact: new Set([
+      "refer_share_id", "refer_share_uin", "refer_share_channel", "refer_share_suin",
+      "_oak_share_detail_id", "_oak_share_time", "_oak_share_snapshot_num", "_wv", "_wvx",
+      "pxq_secret_key", "share_uin", "uin", "page_from", "refer_page_name", "refer_page_id",
+      "refer_page_sn", "refer_page_el_sn", "_x_cid", "_x_src",
+    ]),
+  },
+  {
+    match: (h) => h === "goofish.com" || h === "m.goofish.com" || h === "www.goofish.com",
+    exact: new Set([
+      "ut_sk", "spm", "sourcetype", "suid", "shareuniqueid", "un", "share_crt_v", "un_site",
+      "sp_tk", "cpp", "shareurl", "short_name", "bxsign", "tk", "sm", "app", "forceflush", "from",
+    ]),
+  },
+  {
+    match: (h) => h === "www.douban.com" || h === "m.douban.com" || h === "movie.douban.com" || h === "book.douban.com",
+    exact: new Set(["_i", "dt_dapp", "dt_platform", "dt_time_source", "from", "_spm_id", "share_source"]),
+  },
+  {
+    match: (h) => h === "v.kuaishou.com" || h === "www.kuaishou.com" || h === "m.gifshow.com",
+    exact: new Set([
+      "fid", "cc", "sharetoken", "shareobjectid", "sharemethod", "kpn", "subbiz", "shareid",
+      "sharemode", "apptype", "shareurlopen", "shareurlopened", "timestamp", "hyid", "et",
+      "shareitemid", "shareitemtype", "shareresourcetype", "userid", "did", "client_key",
+    ]),
+  },
+  {
+    match: (h) => h === "dpurl.cn" || h === "m.dianping.com" || h === "i.meituan.com",
+    exact: new Set([
+      "share_id", "shareid", "sharertoken", "userid", "uid", "from", "source", "app",
+      "dpshare", "utm_fromapp", "lch", "mt_share_id",
+    ]),
+  },
+  {
+    match: (h) => h === "www.smzdm.com" || h === "m.smzdm.com" || h === "post.smzdm.com",
+    exact: new Set(["zdm_ss", "from", "send_by", "invite_code", "source"]),
+  },
+  {
+    match: (h) => h === "vt.tiktok.com" || h === "vm.tiktok.com" || h === "www.tiktok.com" || h === "m.tiktok.com",
+    exact: new Set([
+      "_r", "_t", "is_from_webapp", "sender_device", "sender_web_id", "is_copy_url", "u_code",
+      "sec_uid", "share_app_id", "share_item_id", "share_link_id", "social_sharing", "tt_from",
+      "checksum", "timestamp", "user_id", "preview_pb", "sharer_language",
+    ]),
+  },
+  {
+    match: (h) => h === "www.instagram.com" || h === "instagram.com",
+    // Keep img_index for carousel position
+    exact: new Set(["igsh", "igshid"]),
+  },
+  {
+    match: (h) => h === "www.reddit.com" || h === "reddit.com" || h === "old.reddit.com",
+    // Keep context for comment thread context
+    exact: new Set(["share_id", "rdt", "ref", "ref_source", "ref_campaign"]),
+  },
+  {
+    match: (h) => h === "www.threads.net" || h === "www.threads.com",
+    exact: new Set(["xmt", "slof", "igsh", "igshid"]),
+  },
+  {
+    match: (h) => h === "www.amazon.com" || h === "www.amazon.co.jp" || h === "www.amazon.co.uk" || h === "a.co" || h === "amzn.to",
+    exact: new Set([
+      "ref", "ref_", "tag", "qid", "sr", "keywords", "dib", "dib_tag", "sprefix", "crid",
+      "pd_rd_w", "pd_rd_wg", "pd_rd_r", "pf_rd_p", "pf_rd_r", "pf_rd_s", "pf_rd_t", "pf_rd_i",
+      "pf_rd_m", "content-id", "linkcode", "linkid", "camp", "creative", "creativeasin",
+      "hvadid", "hvdev", "hvlocphy", "hvnetw", "hvqmt", "hvrand", "hvtargid", "hydadcr", "mcid",
     ]),
   },
 ];
