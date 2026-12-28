@@ -1,4 +1,4 @@
-// Spotify Bilingual & External Lyrics for Loon 3.5+ (v2.2)
+// Spotify Bilingual & External Lyrics for Loon 3.5+ (v2.3)
 // - Lossless JSON & Protobuf (ColorLyricsResponse, incl. 2026 preview f17 & available langs f19)
 // - Multi-endpoint Google Translate failover with encoded-URL chunking (avoids HTTP 429 & long URLs)
 // - External synced lyrics: NeteaseMusic (human tlyric priority) -> LRCLIB
@@ -778,6 +778,7 @@ function buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw) {
   lyricsFields.push({ fieldNo: 3, wireType: 2, raw: utf8Encode(ext.provider) });
   lyricsFields.push({ fieldNo: 4, wireType: 2, raw: utf8Encode(ext.providerId) });
   lyricsFields.push({ fieldNo: 5, wireType: 2, raw: utf8Encode(ext.provider) });
+  lyricsFields.push({ fieldNo: 8, wireType: 0, raw: encodeVarint(1) });
   if (hasTrans && cfg.displayMode === "native") {
     const altFields = [{ fieldNo: 1, wireType: 2, raw: utf8Encode(altLang) }];
     for (let i = 0; i < ext.transLines.length; i++) altFields.push({ fieldNo: 2, wireType: 2, raw: utf8Encode(ext.transLines[i]) });
@@ -825,6 +826,13 @@ function deleteHeaders(headers, names) {
     if (lower.has(k.toLowerCase())) delete out[k];
   }
   return out;
+}
+
+function makeResponseHeaders(headers, isProto) {
+  const h = deleteHeaders(headers, ["Content-Type", "Cache-Control", "Content-Length", "Content-Encoding", "ETag"]);
+  h["content-type"] = isProto ? "application/vnd.google.protobuf" : "application/json; charset=utf-8";
+  h["cache-control"] = "no-store";
+  return h;
 }
 
 // ---------- Official JSON / Protobuf Translation Handlers ----------
@@ -1002,9 +1010,9 @@ async function main() {
   }
 
   if (typeof $response === "undefined") {
-    $request.headers = deleteHeaders($request.headers, ["If-None-Match", "If-Modified-Since"]);
+    const reqHeaders = deleteHeaders($request.headers, ["If-None-Match", "If-Modified-Since"]);
     debug(`req -> ${url}`);
-    $done($request);
+    $done({ headers: reqHeaders });
     return;
   }
 
@@ -1041,12 +1049,7 @@ async function main() {
     }
   }
 
-  const makeHeaders = (setContentType) => {
-    const h = deleteHeaders($response.headers, ["Content-Type", "Cache-Control", "Content-Length", "Content-Encoding", "ETag"]);
-    if (setContentType) h["content-type"] = isProto ? "application/vnd.google.protobuf" : "application/json; charset=utf-8";
-    h["cache-control"] = "no-store";
-    return h;
-  };
+
 
   // 3a. In "prefer" mode: try Netease human bilingual tlyric first when Spotify has 200 (or full external when 404)
   if (cfg.externalLyrics === "prefer" && trackId) {
@@ -1055,7 +1058,7 @@ async function main() {
       const built = buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw);
       const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
       info(`OK ${isProto ? "proto" : "json"} ${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers: makeHeaders(true), body: outBody });
+      $done({ status: 200, headers: makeResponseHeaders($response.headers, isProto), body: outBody });
       return;
     }
   }
@@ -1075,7 +1078,7 @@ async function main() {
     } else if (res.body !== null) {
       const outBody = isProto ? res.body : isStringBody ? res.body : utf8Encode(res.body);
       info(`OK ${isProto ? "proto" : "json"} official+google lines=${res.count} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers: makeHeaders(false), body: outBody });
+      $done({ status: 200, headers: makeResponseHeaders($response.headers, isProto), body: outBody });
       return;
     }
   }
@@ -1087,7 +1090,7 @@ async function main() {
       const built = buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw);
       const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
       info(`OK ${isProto ? "proto" : "json"} fallback:${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers: makeHeaders(true), body: outBody });
+      $done({ status: 200, headers: makeResponseHeaders($response.headers, isProto), body: outBody });
       return;
     }
     info(`MISS status=${status} external=none track=${trackId}`);
@@ -1116,6 +1119,7 @@ if (typeof module !== "undefined" && module.exports) {
     mergeBilingualLrc,
     scoreSongCandidate,
     formatInlineWord,
+    makeResponseHeaders,
     buildExternalColorLyrics,
     handleOfficialJson,
     handleOfficialProtobuf,
