@@ -226,6 +226,9 @@ Loon-Plugins/
 <details>
 <summary><strong>点击展开版本记录</strong></summary>
 
+- **v1.4.3**（2026-12-28）
+  - 修复 HTTP/2 小写响应头 `content-type` / `cache-control` 未去重导致 Loon 发出重复头被 Spotify 9.2.10 拒收重试的问题。
+  - 修复 `zh-Hant` / `z1` 等繁体中文歌曲被误翻成简体中文的问题（同属 `zh` 系自动跳过），并在 `prefer` 覆盖官方歌词时原样保留专辑封面配色 `colors` 字段、省略 proto3 默认零值字段 `f3`/`f12`。
 - **v1.4.2**（2026-12-28）
   - 修复真机致命 Bug：Loon `$httpClient.get` 的 `timeout` 单位为毫秒（ms）而非秒，此前传入 `4`/`5` 导致全部外发请求在 `7–11 ms` 内超时；同时改为按 `encodeURIComponent` 编码后长度分片（`<= 1600`），避免日/韩/中文 GET URL 膨胀超长。
   - 新增同域名 `spclient /metadata/4/track/<hex>`（纯 JS Base62→Hex）曲目元数据查询，将 `externalLyrics` 默认设为 `prefer`（优先采用网易云人工 `tlyric`），并适配 2026 Spotify Protobuf 预览卡片字段 `f17` 与可用翻译语言字段 `f19`。

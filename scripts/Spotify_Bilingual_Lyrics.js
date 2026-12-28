@@ -1,4 +1,4 @@
-// Spotify Bilingual & External Lyrics for Loon 3.5+ (v2.1)
+// Spotify Bilingual & External Lyrics for Loon 3.5+ (v2.2)
 // - Lossless JSON & Protobuf (ColorLyricsResponse, incl. 2026 preview f17 & available langs f19)
 // - Multi-endpoint Google Translate failover with encoded-URL chunking (avoids HTTP 429 & long URLs)
 // - External synced lyrics: NeteaseMusic (human tlyric priority) -> LRCLIB
@@ -75,8 +75,8 @@ function isSameLang(src, target) {
   const b = normalizeLang(target);
   if (!a || !b || a === "auto" || a === "und") return false;
   if (a === b) return true;
-  if (a === "zh" && b.startsWith("zh")) return true;
-  return a.split("-")[0] === b.split("-")[0] && !(a.startsWith("zh-") && b.startsWith("zh-"));
+  if (a.startsWith("zh") && b.startsWith("zh")) return true;
+  return a.split("-")[0] === b.split("-")[0];
 }
 
 function isTranslatable(line) {
@@ -730,7 +730,7 @@ async function fetchExternalLyrics(trackId, reqUrl, reqHeaders, cfg, debug, requ
 }
 
 // ---------- Build ColorLyricsResponse (JSON or Protobuf) from external lyrics ----------
-function buildExternalColorLyrics(ext, cfg, isProto) {
+function buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw) {
   const altLang = spotifyAltLangCode(cfg.targetLang);
   const hasTrans = Array.isArray(ext.transLines) && ext.transLines.length === ext.entries.length;
   const finalLines = ext.entries.map((e, idx) => ({
@@ -784,7 +784,6 @@ function buildExternalColorLyrics(ext, cfg, isProto) {
     lyricsFields.push({ fieldNo: 9, wireType: 2, raw: encodeFields(altFields) });
   }
   lyricsFields.push({ fieldNo: 10, wireType: 2, raw: utf8Encode("und") });
-  lyricsFields.push({ fieldNo: 12, wireType: 0, raw: encodeVarint(0) });
   // Populate f17 preview lines (first 5 non-empty lines for Now Playing card)
   let prevAdded = 0;
   for (let i = 0; i < finalLines.length && prevAdded < 5; i++) {
@@ -797,7 +796,7 @@ function buildExternalColorLyrics(ext, cfg, isProto) {
     lyricsFields.push({ fieldNo: 19, wireType: 2, raw: utf8Encode(altLang) });
   }
 
-  const colorsRaw = encodeFields([
+  const colorsRaw = origColorsRaw || encodeFields([
     { fieldNo: 1, wireType: 0, raw: encodeInt32Varint(-12500671) },
     { fieldNo: 2, wireType: 0, raw: encodeInt32Varint(-16777216) },
     { fieldNo: 3, wireType: 0, raw: encodeInt32Varint(-1) },
@@ -806,7 +805,6 @@ function buildExternalColorLyrics(ext, cfg, isProto) {
   return encodeFields([
     { fieldNo: 1, wireType: 2, raw: encodeFields(lyricsFields) },
     { fieldNo: 2, wireType: 2, raw: colorsRaw },
-    { fieldNo: 3, wireType: 0, raw: encodeVarint(0) },
   ]);
 }
 
@@ -1019,18 +1017,45 @@ async function main() {
   const isJson = /format=json/i.test(url) || respCT.includes("json") || reqAccept.includes("json") || (bytes.length > 0 && bytes[0] === 0x7b);
   const isProto = !isJson;
   const hasOfficial = status === 200 && bytes.length > 0;
+  let origColorsRaw = null;
+  if (hasOfficial) {
+    let officialLang = "";
+    try {
+      if (isProto) {
+        const top = parseFields(bytes);
+        const cf = top.find((f) => f.fieldNo === 2 && f.wireType === 2);
+        if (cf) origColorsRaw = cf.raw;
+        const lf = top.find((f) => f.fieldNo === 1 && f.wireType === 2);
+        if (lf) {
+          const langF = parseFields(lf.raw).find((f) => f.fieldNo === 10 && f.wireType === 2);
+          if (langF) officialLang = utf8Decode(langF.raw);
+        }
+      } else {
+        officialLang = JSON.parse(isStringBody ? $response.body : utf8Decode(bytes))?.lyrics?.language || "";
+      }
+    } catch (_) {}
+    if (isSameLang(officialLang, cfg.targetLang)) {
+      info(`SKIP ${isProto ? "proto" : "json"} same-lang(${officialLang}) track=${trackId}`);
+      $done({});
+      return;
+    }
+  }
+
+  const makeHeaders = (setContentType) => {
+    const h = deleteHeaders($response.headers, ["Content-Type", "Cache-Control", "Content-Length", "Content-Encoding", "ETag"]);
+    if (setContentType) h["content-type"] = isProto ? "application/vnd.google.protobuf" : "application/json; charset=utf-8";
+    h["cache-control"] = "no-store";
+    return h;
+  };
 
   // 3a. In "prefer" mode: try Netease human bilingual tlyric first when Spotify has 200 (or full external when 404)
   if (cfg.externalLyrics === "prefer" && trackId) {
     const ext = await fetchExternalLyrics(trackId, url, $request?.headers, cfg, debug, hasOfficial);
     if (ext) {
-      const built = buildExternalColorLyrics(ext, cfg, isProto);
+      const built = buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw);
       const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
-      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
-      headers["Content-Type"] = isProto ? "application/vnd.google.protobuf" : "application/json; charset=utf-8";
-      headers["Cache-Control"] = "no-store";
       info(`OK ${isProto ? "proto" : "json"} ${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers, body: outBody });
+      $done({ status: 200, headers: makeHeaders(true), body: outBody });
       return;
     }
   }
@@ -1049,10 +1074,8 @@ async function main() {
       return;
     } else if (res.body !== null) {
       const outBody = isProto ? res.body : isStringBody ? res.body : utf8Encode(res.body);
-      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
-      headers["Cache-Control"] = "no-store";
       info(`OK ${isProto ? "proto" : "json"} official+google lines=${res.count} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers, body: outBody });
+      $done({ status: 200, headers: makeHeaders(false), body: outBody });
       return;
     }
   }
@@ -1061,13 +1084,10 @@ async function main() {
   if (needFallback && cfg.externalLyrics !== "off" && trackId) {
     const ext = await fetchExternalLyrics(trackId, url, $request?.headers, cfg, debug, false);
     if (ext) {
-      const built = buildExternalColorLyrics(ext, cfg, isProto);
+      const built = buildExternalColorLyrics(ext, cfg, isProto, origColorsRaw);
       const outBody = isProto ? built : isStringBody ? built : utf8Encode(built);
-      const headers = deleteHeaders($response.headers, ["Content-Length", "Content-Encoding", "ETag"]);
-      headers["Content-Type"] = isProto ? "application/vnd.google.protobuf" : "application/json; charset=utf-8";
-      headers["Cache-Control"] = "no-store";
       info(`OK ${isProto ? "proto" : "json"} fallback:${ext.sourceTag} "${ext.trackName}" lines=${ext.entries.length} mode=${cfg.displayMode}`);
-      $done({ status: 200, headers, body: outBody });
+      $done({ status: 200, headers: makeHeaders(true), body: outBody });
       return;
     }
     info(`MISS status=${status} external=none track=${trackId}`);
