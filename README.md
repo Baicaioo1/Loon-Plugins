@@ -156,8 +156,8 @@
   - 翻译层按顺序自动切换 `clients5.google.com` → `translate.google.com (client=it)` → `translate.googleapis.com (client=gtx)` 避开 `HTTP 429`，请求阶段剥离 `If-None-Match` / `If-Modified-Since` 避免 `304` 跳过。
 - **零依赖原生 Loon 3.5+ 实现**：无需 BoxJs、PreferencePanes 或 `DualSubs: Universal`；覆盖 `api.spotify.com`、`spclient.wg.spotify.com`、`spclient.spotify.com`、`*-spclient.spotify.com`，无损支持 JSON 与 Protobuf（`ColorData` 10 字节有符号 varint 完整编码）。
 - **参数说明**：
-  - `externalLyrics`：默认 `fallback`（Spotify `404` / 空歌词时自动用网易云/LRCLIB 补全）；可选 `prefer`（优先使用网易云人工双语歌词）、`off`（仅翻译官方歌词）。
-  - `displayMode`：默认 `inline`（同句 `\n` 换行直接双语显示，保持 1:1 `startTimeMs` 防吞行、免点按钮）；可选 `native`（写入 `alternatives` `"zh"`，需点击右上角翻译图标）。
+  - `externalLyrics`：默认 `prefer`（优先使用网易云人工中文双语 `tlyric`，无人工译文则翻译官方歌词，无官方歌词时自动用网易云/LRCLIB 补全）；可选 `fallback`（仅在 `404` / 空歌词时补全）、`off`（仅翻译官方歌词）。
+  - `displayMode`：默认 `inline`（同句 `\n` 换行直接双语显示，保持 1:1 `startTimeMs` 并同步更新 2026 播放页预览卡片 `f17`）；可选 `native`（写入 `alternatives` `"zh"` 并补充 `f19` 可用翻译语言列表，需点击右上角翻译图标）。
   - `order`：`origin_first`（原文在上）/ `trans_first`（译文在上）/ `trans_only`（仅译文），仅对 `inline` 生效。
   - `targetLang`：`zh-CN` / `zh-TW` / `en` / `ja` / `ko`；与源语言相同时自动跳过。
   - `debugLog`：默认关闭时仍会输出 1 行 `[SpotifyLyrics]` 命中摘要，开启后输出完整排障信息。
@@ -226,6 +226,9 @@ Loon-Plugins/
 <details>
 <summary><strong>点击展开版本记录</strong></summary>
 
+- **v1.4.2**（2026-12-28）
+  - 修复真机致命 Bug：Loon `$httpClient.get` 的 `timeout` 单位为毫秒（ms）而非秒，此前传入 `4`/`5` 导致全部外发请求在 `7–11 ms` 内超时；同时改为按 `encodeURIComponent` 编码后长度分片（`<= 1600`），避免日/韩/中文 GET URL 膨胀超长。
+  - 新增同域名 `spclient /metadata/4/track/<hex>`（纯 JS Base62→Hex）曲目元数据查询，将 `externalLyrics` 默认设为 `prefer`（优先采用网易云人工 `tlyric`），并适配 2026 Spotify Protobuf 预览卡片字段 `f17` 与可用翻译语言字段 `f19`。
 - **v1.4.1**（2026-12-28）
   - 升级 `Spotify_Bilingual_Lyrics` v2：参考 `DualSubs: Spotify` 新增网易云音乐（含人工 `tlyric`）与 LRCLIB 第三方歌词补全（支持 `fallback` / `prefer` / `off`）、`/v1/tracks?` 曲目缓存与按需查询 + `oEmbed` 兜底。
   - 修复 Loon 3.5+ V2 `[Script]` 语法兼容性（移除 `enable=` / `timeout=` 混用）、改为同句 `\n` 换行保持 1:1 `startTimeMs` 防 iOS 吞行、修正 `native` 语言码为 `zh`，并补全 10 字节有符号 `int32` varint 与常驻 1 行 `[SpotifyLyrics]` 命中日志。
