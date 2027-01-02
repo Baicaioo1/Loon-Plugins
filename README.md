@@ -245,30 +245,18 @@ Loon-Plugins/
 <details>
 <summary><strong>点击展开版本记录</strong></summary>
 
-- **v1.5.1**（2026-12-28）
-  - 扩充 `ShareLink_Privacy_Cleaner` 至 `v1.1`：新增微信公众号（保留 `__biz`/`mid`/`idx`/`sn`/`chksm`）、QQ 音乐、拼多多、闲鱼、豆瓣、快手、美团/点评、什么值得买、TikTok、Instagram、Reddit、Threads、Amazon 共 13 个高频平台与 7 个短链（累计 24 个平台 / 15 个短链 / 68 个精确叶子 MITM 域名）；移除路径白名单中的 `v[0-9]+` 以兼容 QQ 音乐 `/v8/playsong.html`。
-- **v1.5.0**（2026-12-28）
-  - 新增 `ShareLink_Privacy_Cleaner.lpx` + `scripts/ShareLink_Privacy_Cleaner.js`：原生 Loon 3.5+ 零依赖分享链接防追踪插件（30 个精确叶子 MITM 域名，支持浏览器 302 地址栏净化、短链 `Location` 头脱敏、网易云哈希路由清理，保留小红书 `xsec_token`/`xsec_source`，不触碰 Apple/Google/AI/登录接口）。
-- **v1.4.3**（2026-12-28）
-  - 修复 HTTP/2 小写响应头 `content-type` / `cache-control` 未去重导致 Loon 发出重复头被 Spotify 9.2.10 拒收重试的问题。
-  - 修复 `zh-Hant` / `z1` 等繁体中文歌曲被误翻成简体中文的问题（同属 `zh` 系自动跳过），并在 `prefer` 覆盖官方歌词时原样保留专辑封面配色 `colors` 字段、省略 proto3 默认零值字段 `f3`/`f12`。
-- **v1.4.2**（2026-12-28）
-  - 修复真机致命 Bug：Loon `$httpClient.get` 的 `timeout` 单位为毫秒（ms）而非秒，此前传入 `4`/`5` 导致全部外发请求在 `7–11 ms` 内超时；同时改为按 `encodeURIComponent` 编码后长度分片（`<= 1600`），避免日/韩/中文 GET URL 膨胀超长。
-  - 新增同域名 `spclient /metadata/4/track/<hex>`（纯 JS Base62→Hex）曲目元数据查询，将 `externalLyrics` 默认设为 `prefer`（优先采用网易云人工 `tlyric`），并适配 2026 Spotify Protobuf 预览卡片字段 `f17` 与可用翻译语言字段 `f19`。
-- **v1.4.1**（2026-12-28）
-  - 升级 `Spotify_Bilingual_Lyrics` v2：参考 `DualSubs: Spotify` 新增网易云音乐（含人工 `tlyric`）与 LRCLIB 第三方歌词补全（支持 `fallback` / `prefer` / `off`）、`/v1/tracks?` 曲目缓存与按需查询 + `oEmbed` 兜底。
-  - 修复 Loon 3.5+ V2 `[Script]` 语法兼容性（移除 `enable=` / `timeout=` 混用）、改为同句 `\n` 换行保持 1:1 `startTimeMs` 防 iOS 吞行、修正 `native` 语言码为 `zh`，并补全 10 字节有符号 `int32` varint 与常驻 1 行 `[SpotifyLyrics]` 命中日志。
-- **v1.4.0**（2026-12-28）
-  - 新增 `Spotify_Bilingual_Lyrics.lpx` + `scripts/Spotify_Bilingual_Lyrics.js`：原生 Loon 3.5+ 零依赖 Spotify 双语歌词插件（支持 `*-spclient.spotify.com`、JSON/Protobuf 无损解析、3 端点自动故障切换避开 Google 429、`inline` 免点击双行 / `native` 原生按钮双模式）。
-- **v1.3.0**（2026-12-28）
-  - 新增 `rules/UltraMobile.list`：收录 17 条 Ultra Mobile 业务/支付风控/客服及 T-Mobile Wi-Fi Calling（ePDG）分流规则。
-  - 重排 `README.md`，统一展示全部插件、分流规则、使用指南与目录结构。
-- **v1.2.0**（2026-12-25）
-  - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合去广告、界面净化、私聊免礼、阅后即焚通知预览、隐藏访客提示及 26 项独立开关（7 个精简 MITM 域名）。
-- **v1.1.0**（2026-12-25）
-  - 新增 `CheLaiLe_Remove_Ads.lpx`：基于 [CaoXiaoMann/XiaoMan](https://github.com/CaoXiaoMann/XiaoMan) 适配为原生 Loon 插件（车来了 7.6.7+ 去广告，0 脚本、8 MITM 域名，补充公交详情页信息流拦截）。
-- **v1.0.0**（2026-12-25）
-  - 首发 `NodeSuffixParser.lpx`：支持多机场 `domainMap` 自动识别、4 类订阅格式兼容、横幅过滤、幂等与零丢失回退。
+- **v1.5**（2026-12-28）
+  - 新增 `ShareLink_Privacy_Cleaner.lpx` + `scripts/ShareLink_Privacy_Cleaner.js`：原生 Loon 3.5+ 零依赖分享链接防追踪插件，覆盖 24 个高频平台、15 个短链与 68 个精确叶子 MITM 域名，支持 302 地址栏净化、`Location` 头脱敏与网易云哈希路由清理，同时保留小红书 `xsec_token`/`xsec_source` 与登录接口。
+- **v1.4**（2026-12-28）
+  - 新增并升级 `Spotify_Bilingual_Lyrics.lpx` + `scripts/Spotify_Bilingual_Lyrics.js`：支持 `*-spclient.spotify.com` JSON/Protobuf 无损解析、网易云人工 `tlyric` 与 LRCLIB 补全、多端点故障切换、`inline` / `native` 双模式及繁体中文与 HTTP/2 响应头兼容。
+- **v1.3**（2026-12-28）
+  - 新增 `rules/UltraMobile.list`（17 条 Ultra Mobile 与 T-Mobile Wi-Fi Calling 分流规则），并重排 `README.md` 目录与使用指南。
+- **v1.2**（2026-12-25）
+  - 新增 `Soul_AllInOne.lpx` + `scripts/Soul_AllInOne.js`：整合去广告、界面净化、私聊免礼、阅后即焚通知预览与 26 项独立开关。
+- **v1.1**（2026-12-25）
+  - 新增 `CheLaiLe_Remove_Ads.lpx`：基于 [CaoXiaoMann/XiaoMan](https://github.com/CaoXiaoMann/XiaoMan) 适配的原生 Loon 插件（车来了 7.6.7+ 去广告，0 脚本）。
+- **v1.0**（2026-12-25）
+  - 首发 `NodeSuffixParser.lpx`：支持多机场 `domainMap` 自动识别、4 类订阅格式兼容与幂等回退。
 
 </details>
 
